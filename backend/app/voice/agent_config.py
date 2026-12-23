@@ -1,0 +1,239 @@
+"""The NEW Roshod agent's configuration for ElevenLabs (handoff sections 10 and 11).
+
+Turn-taking, voice and LLM settings are carried over from the old shopkeeper Callia.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from . import prompt
+
+AGENT_NAME = "Callia - Roshod"
+LANGUAGE = "bn"
+LLM = "claude-opus-5-5"  # keep this model
+VOICE_ID = "cgSgspJ2msm6clMCkdW9"  # Jessica. Planned: Israt bAflOx3qWJ0dSskWpOUH once added to My Voices
+TTS_MODEL = "eleven_v4_turbo"
+SPEECH_SPEED = 0.95
+# Shortened from the old "জি ভাই..." because this version also calls women.
+THINKING_FILLERS = ["হুম...", "জি...", "আচ্ছা..."]
+SMALL_SOUNDS = ["হ্যাঁ", "হ্যাঁ হ্যাঁ", "হ্যালো", "হ্যালো হ্যালো", "হুম", "হুঁ", "জি", "জি জি", "আচ্ছা", "ও", "ওকে", "ঠিক আছে"]
+TOOL_SECRET_NAME = "callia_roshod_tool_secret"
+
+END_CALL_TOOL = {
+    "type": "system",
+    "name": "end_call",
+    "description": (
+        "Hangs up the phone. Call it in the SAME reply as your goodbye. Saying goodbye does not hang up by itself."
+    ),
+    "params": {"system_tool_type": "end_call"},
+}
+
+HOLD_TOOL = {
+    "type": "client",
+    "name": "hold_the_floor",
+    "description": (
+        "Makes your NEXT reply impossible to interrupt. Use it only when the person has cut you off twice in a "
+        "row, or fires several questions at once. Not for polite questions, anger, a refusal or 'do not call'. "
+        "At most twice per call."
+    ),
+    "expects_response": False,
+    "pre_tool_speech": "off",
+    "interruption_mode": "disable_during_tool_and_turn",
+}
+
+
+def _obj(properties: dict[str, Any], required: list[str]) -> dict:
+    return {"type": "object", "properties": properties, "required": required}
+
+
+def webhook_tool(
+    name: str, description: str, path: str, base_url: str, secret_id: str, body: dict | None = None
+) -> dict:
+    return {
+        "type": "webhook",
+        "name": name,
+        "description": description,
+        "response_timeout_secs": 5,
+        "pre_tool_speech": "off",
+        "api_schema": {
+            "url": f"{base_url.rstrip('/')}/agent-tools/{path}",
+            "method": "POST",
+            "request_headers": {
+                "X-Tool-Secret": {"secret_id": secret_id},
+                "X-Call-Token": {"variable_name": "secret__call_token"},
+            },
+            "request_body_schema": body or _obj({}, []),
+        },
+    }
+
+
+def server_tools(base_url: str, secret_id: str) -> list[dict]:
+    s = {"type": "string"}
+    return [
+        webhook_tool(
+            "confirm_identity",
+            "Call right after the person answers whether they are the employee. confirmed=true only if they "
+            "clearly said yes. Returns the pitch, credit left, spending and campaign sentence when confirmed.",
+            "confirm_identity",
+            base_url,
+            secret_id,
+            _obj({"confirmed": {"type": "boolean", "description": "True only if they clearly confirmed."}}, ["confirmed"]),
+        ),
+        webhook_tool(
+            "lookup_products",
+            "Today's price at THEIR branch for products the employee named. For FOUND items price_type says "
+            "what you may say: DISCOUNT (mrp, roshod_price, saving_each, discount_percent, offer_ends), PRICE "
+            "(roshod_price only, no discount), PRICE_RANGE (price_from to price_to, depends on the pack). "
+            "Other results: NOT_SOLD, OUT_OF_STOCK, PRICE_CHECK (say the shop will confirm the price), "
+            "AMBIGUOUS (ask which one, naming the choices), UNAVAILABLE. Product names in the shop are English.",
+            "lookup_products",
+            base_url,
+            secret_id,
+            _obj(
+                {
+                    "items": {
+                        "type": "array",
+                        "description": "Products as the employee said them.",
+                        "items": _obj(
+                            {
+                                "name": {**s, "description": (
+                                    "Product as the employee said it, in English if you can: brand, product and "
+                                    "size, e.g. 'ACI pure salt 1kg', 'soybean oil 1 litre', 'neem soap'.")},
+                                "quantity": {"type": "integer", "description": "How many; 1 if not said."},
+                            },
+                            ["name"],
+                        ),
+                    }
+                },
+                ["items"],
+            ),
+        ),
+        webhook_tool(
+            "get_discounts",
+            "The biggest discounts at THEIR branch today (in stock only): name, mrp, roshod_price, saving_each, "
+            "discount_percent. Use when they ask what is on offer or what is cheaper. Result NONE: no discounts today.",
+            "get_discounts",
+            base_url,
+            secret_id,
+        ),
+        webhook_tool(
+            "get_credit",
+            "Current credit balance. Works only after identity is confirmed.",
+            "get_credit",
+            base_url,
+            secret_id,
+        ),
+        webhook_tool(
+            "get_campaigns",
+            "Active offers at this branch with the exact sentence to say for each. Only after identity is confirmed.",
+            "get_campaigns",
+            base_url,
+            secret_id,
+        ),
+        webhook_tool(
+            "schedule_callback",
+            "Schedules a call back. Give EITHER minutes_from_now OR clock_time with day. Say back the time it "
+            "returns: it may have been moved into calling hours.",
+            "schedule_callback",
+            base_url,
+            secret_id,
+            _obj(
+                {
+                    "minutes_from_now": {"type": "integer", "description": "For 'call me in 10 minutes'."},
+                    "clock_time": {**s, "description": "24-hour HH:MM, e.g. 17:30 for বিকাল সাড়ে পাঁচটা."},
+                    "day": {**s, "description": "today, tomorrow or day_after_tomorrow."},
+                    "words_used": {**s, "description": "Exactly what they said about the time, in Bangla."},
+                },
+                ["words_used"],
+            ),
+        ),
+        webhook_tool(
+            "mark_do_not_call",
+            "Saves at once that this person must not be called again. Use when they ask not to be called.",
+            "mark_do_not_call",
+            base_url,
+            secret_id,
+            _obj({"reason": {**s, "description": "Their words, briefly."}}, ["reason"]),
+        ),
+        webhook_tool(
+            "mark_wrong_person",
+            "Saves that the person who answered is not the employee.",
+            "mark_wrong_person",
+            base_url,
+            secret_id,
+            _obj(
+                {"wrong_number": {"type": "boolean", "description": "True if this phone is not the employee's at all."}},
+                ["wrong_number"],
+            ),
+        ),
+    ]
+
+
+def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 300) -> dict:
+    return {
+        "agent": {
+            "language": LANGUAGE,
+            "first_message": prompt.FIRST_MESSAGE,
+            # The greeting always finishes; what they say meanwhile is still heard.
+            "disable_first_message_interruptions": True,
+            "max_conversation_duration_message": prompt.TIME_LIMIT_MESSAGE,
+            "dynamic_variables": {
+                "dynamic_variable_placeholders": {
+                    "employee_name": "রহিম",
+                    "honorific": "ভাই",
+                    "branch_name": "হামিম শাখা",
+                    "local_time": "Tuesday 15:00",
+                }
+            },
+            "prompt": {
+                "prompt": prompt.SYSTEM_PROMPT,
+                "llm": LLM,
+                "temperature": 0.3,
+                "reasoning_effort": "low",
+                # Everything goes in "tools": when tools are sent, ElevenLabs drops "built_in_tools",
+                # so end_call must be here or Callia can never hang up.
+                "tools": [END_CALL_TOOL, HOLD_TOOL, *server_tools(base_url, secret_id)],
+            },
+        },
+        "tts": {"model_id": TTS_MODEL, "voice_id": VOICE_ID, "speed": SPEECH_SPEED},
+        "asr": {"keywords": ["রোশদ", "ক্যালিয়া", "ক্রেডিট"]},
+        "turn": {
+            "turn_eagerness": "normal",
+            "turn_timeout": 4.0,
+            "interruption_ignore_terms": SMALL_SOUNDS,
+            "transcribe_on_disabled_interruptions": True,
+            "soft_timeout_config": {
+                "timeout_seconds": 1.5,
+                "message": THINKING_FILLERS[0],
+                "additional_soft_timeout_messages": THINKING_FILLERS[1:],
+                "randomize_fillers": True,
+                "max_soft_timeouts_per_generation": 1,
+                "pause_after_filler": True,
+            },
+        },
+        "vad": {"background_voice_detection": True},
+        "conversation": {"max_duration_seconds": max_call_seconds},
+    }
+
+
+def platform_settings(post_call_webhook_id: str | None) -> dict:
+    settings: dict[str, Any] = {
+        "data_collection": prompt.DATA_COLLECTION,
+        # No recordings until the recording question is answered.
+        "privacy": {"record_voice": False},
+        "summary_language": "bn",
+    }
+    if post_call_webhook_id:
+        # Per-agent webhook, so the old shopkeeper agent's calls never arrive here.
+        settings["workspace_overrides"] = {
+            "webhooks": {
+                "post_call_webhook_id": post_call_webhook_id,
+                "events": ["transcript", "call_initiation_failure"],
+            }
+        }
+    return settings
+
+
+def tool_names(config: dict) -> list[str]:
+    return [t["name"] for t in config["agent"]["prompt"]["tools"]]
