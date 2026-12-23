@@ -87,8 +87,3 @@ cd backend
 3. Create the agent: `.venv/bin/python -m scripts.setup_agent --apply`
 4. Put only the team's own phones in `TEST_NUMBER_ALLOWLIST`.
 5. Set `TELEPHONY=elevenlabs` and `CALLS_ENABLED=true`, restart, and turn calling on in the dashboard.
-
-## Still needed
-
-- Access to the real Roshod database (from Taz)
-- Approval of the Bangla wording by the Roshod team
