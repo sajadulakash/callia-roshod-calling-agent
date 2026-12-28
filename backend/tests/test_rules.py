@@ -141,6 +141,8 @@ async def test_size_and_saving_are_computed_by_the_server():
     assert oil["result"] == "FOUND" and oil["name_bn"] == "সয়াবিন তেল ১ লিটার" and oil["saving"] == 16
     assert chips["saving"] == 3
     assert out["total_saving"] == 19
+    assert out["total_price"] == oil["roshod_price"] * 2 + chips["roshod_price"] * 3
+    assert "total_left_out" not in out
 
 
 async def test_out_of_stock():

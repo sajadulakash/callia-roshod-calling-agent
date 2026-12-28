@@ -227,6 +227,8 @@ def lookup(items: list[dict], prices: list[BranchPrice], aliases: dict[str, list
     """Build the lookup_products reply. All arithmetic happens here."""
     out = []
     total = Decimal(0)
+    total_price = Decimal(0)
+    left_out: list[str] = []
     for item in items[:10]:
         asked = str(item.get("name") or "").strip()
         try:
@@ -243,16 +245,24 @@ def lookup(items: list[dict], prices: list[BranchPrice], aliases: dict[str, list
                 log.warning("not quoted, pricelist price above MRP: branch %s product %s %s",
                             p.branch_id, p.product_code or p.product_id, p.name_en)
                 out.append({"asked": asked, "result": PRICE_CHECK, "name_bn": p.display_bn})
+                left_out.append(p.display_bn)
                 continue
             saving = p.saving * quantity
             total += saving
+            if p.price_range:
+                left_out.append(p.display_bn)
+            else:
+                total_price += p.roshod_price * quantity
             out.append({"asked": asked, "result": FOUND, "available": True, **quote(p, quantity),
                         "quantity": quantity, "saving": num(saving)})
         elif result == AMBIGUOUS:
             out.append({"asked": asked, "result": AMBIGUOUS, "choices": [_choice(p) for p in products]})
         else:
             out.append({"asked": asked, "result": NOT_SOLD})
-    return {"items": out, "total_saving": num(total)}
+    reply = {"items": out, "total_price": num(total_price), "total_saving": num(total)}
+    if left_out:
+        reply["total_left_out"] = left_out
+    return reply
 
 
 def top_discounts(prices: list[BranchPrice], limit: int = 6) -> dict:

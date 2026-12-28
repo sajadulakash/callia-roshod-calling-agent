@@ -526,3 +526,13 @@ def test_prompt_treats_outside_price_as_mrp():
     from app.voice import prompt
     assert "OUTSIDE PRICE" in prompt.SYSTEM_PROMPT and "বাইরের দাম" in prompt.SYSTEM_PROMPT
     assert "Never say\n   you do not know what they mean" in prompt.SYSTEM_PROMPT
+
+
+def test_no_automatic_filler_and_check_line_only_before_lookups():
+    from app.voice import prompt
+    from app.voice.agent_config import conversation_config
+    cfg = conversation_config("https://example.test", "secret-id", 300)
+    assert cfg["turn"]["soft_timeout_config"] == {"timeout_seconds": -1}
+    assert "একটু দেখে নিচ্ছি।" in prompt.SYSTEM_PROMPT
+    assert "Never say a check line before end_call" in prompt.SYSTEM_PROMPT
+    assert "DIRECT ANSWERS" in prompt.SYSTEM_PROMPT and "total_price" in prompt.SYSTEM_PROMPT

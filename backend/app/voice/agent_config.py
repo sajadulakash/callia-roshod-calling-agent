@@ -16,7 +16,8 @@ VOICE_ID = "cgSgspJ2msm6clMCkdW9"  # Jessica. Planned: Israt bAflOx3qWJ0dSskWpOU
 TTS_MODEL = "eleven_v4_turbo"
 SPEECH_SPEED = 0.95
 # Shortened from the old "জি ভাই..." because this version also calls women.
-THINKING_FILLERS = ["হুম...", "জি...", "আচ্ছা..."]
+# No automatic thinking filler: it fired on every slow reply ("জি..." even after "call কেটে দেন").
+# Callia says a short check line itself, only before a lookup (see prompt CHECKING).
 SMALL_SOUNDS = ["হ্যাঁ", "হ্যাঁ হ্যাঁ", "হ্যালো", "হ্যালো হ্যালো", "হুম", "হুঁ", "জি", "জি জি", "আচ্ছা", "ও", "ওকে", "ঠিক আছে"]
 TOOL_SECRET_NAME = "callia_roshod_tool_secret"
 
@@ -85,6 +86,8 @@ def server_tools(base_url: str, secret_id: str) -> list[dict]:
             "Today's price at THEIR branch for products the employee named. For FOUND items price_type says "
             "what you may say: DISCOUNT (mrp, roshod_price, saving_each, discount_percent, offer_ends), PRICE "
             "(roshod_price only, no discount), PRICE_RANGE (price_from to price_to, depends on the pack). "
+            "total_price: the sum of all FOUND items with a fixed price x quantity; say it when they ask "
+            "for the total. total_left_out names items not in that sum (price range or price check). "
             "Other results: NOT_SOLD, OUT_OF_STOCK, PRICE_CHECK (say the shop will confirm the price), "
             "AMBIGUOUS (ask which one, naming the choices), UNAVAILABLE. Product names in the shop are English.",
             "lookup_products",
@@ -203,14 +206,7 @@ def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 3
             "turn_timeout": 4.0,
             "interruption_ignore_terms": SMALL_SOUNDS,
             "transcribe_on_disabled_interruptions": True,
-            "soft_timeout_config": {
-                "timeout_seconds": 1.5,
-                "message": THINKING_FILLERS[0],
-                "additional_soft_timeout_messages": THINKING_FILLERS[1:],
-                "randomize_fillers": True,
-                "max_soft_timeouts_per_generation": 1,
-                "pause_after_filler": True,
-            },
+            "soft_timeout_config": {"timeout_seconds": -1},  # -1 = off
         },
         "vad": {"background_voice_detection": True},
         "conversation": {"max_duration_seconds": max_call_seconds},
