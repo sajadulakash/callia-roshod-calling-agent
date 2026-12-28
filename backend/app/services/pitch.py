@@ -13,7 +13,8 @@ from . import campaigns as camp
 from .money import num, taka
 
 GUIDE = {
-    camp.NEVER_SPENT: "They have never shopped at Roshod. Kindly ask why, listen, then answer with one or two WHY COME points.",
+    camp.NEVER_SPENT: "They have never shopped at Roshod. Follow ROSHOD INTRO first (ask once if they know Roshod), "
+                     "then kindly ask why they have not come, listen, and answer with one or two WHY COME points.",
     camp.CAMPAIGN_GAP: "Say campaign.progress_bn (if given), then campaign.sentence_bn exactly as written.",
     camp.CREDIT_REMINDER: "Mention the credit left and the savings on everyday items.",
 }
