@@ -5,13 +5,16 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, timedelta
 
+from io import BytesIO
+
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..db import get_session
-from ..models import LIVE_STATUSES, Call, Callback, StaffUser
+from ..models import LIVE_STATUSES, STATUS_LABELS, Call, Callback, StaffUser
 from ..roshod import get_source
 from ..schemas import CallbackPatch, CallNowIn, call_out, callback_out
 from ..security import current_user
@@ -102,19 +105,7 @@ def _day_bounds(day: date, end: bool = False) -> datetime:
     return datetime.combine(d, datetime.min.time(), DHAKA)
 
 
-@router.get("/calls")
-async def history(
-    branch_id: str | None = None,
-    status: str | None = None,
-    outcome: str | None = None,
-    search: str | None = None,
-    from_: date | None = Query(default=None, alias="from"),
-    to: date | None = None,
-    page: int = 1,
-    page_size: int = 50,
-    session: AsyncSession = Depends(get_session),
-):
-    page, page_size = page_args(page, page_size)
+def _history_query(branch_id, status, outcome, search, from_, to):
     stmt = select(Call)
     if branch_id:
         stmt = stmt.where(Call.branch_id == branch_id)
@@ -129,10 +120,86 @@ async def history(
         stmt = stmt.where(Call.queued_at >= _day_bounds(from_))
     if to:
         stmt = stmt.where(Call.queued_at < _day_bounds(to, end=True))
+    return stmt
+
+
+@router.get("/calls")
+async def history(
+    branch_id: str | None = None,
+    status: str | None = None,
+    outcome: str | None = None,
+    search: str | None = None,
+    from_: date | None = Query(default=None, alias="from"),
+    to: date | None = None,
+    page: int = 1,
+    page_size: int = 50,
+    session: AsyncSession = Depends(get_session),
+):
+    page, page_size = page_args(page, page_size)
+    stmt = _history_query(branch_id, status, outcome, search, from_, to)
     total = await session.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = await session.scalars(stmt.order_by(Call.queued_at.desc()).offset((page - 1) * page_size).limit(page_size))
     names, staff = await branch_names(), await staff_names(session)
     return {"items": [call_out(c, names, staff) for c in rows], "total": total or 0, "page": page, "page_size": page_size}
+
+
+EXPORT_LIMIT = 50000
+EXPORT_HEADERS = ["Date", "Time", "Employee", "Employee ID", "Phone", "Branch", "Started by", "Status",
+                  "Outcome", "Duration (s)", "Credits used", "Summary"]
+SOURCE_LABELS = {"call_now": "Call now", "callback": "Callback", "auto": "Automatic"}
+OUTCOME_LABELS = {
+    "interested": "Interested", "not_interested": "Not interested", "callback_requested": "Asked for a callback",
+    "do_not_call": "Do not call", "wrong_person": "Wrong person", "dropped": "Call dropped", "busy": "Busy",
+    "rude_ended": "Ended: rude", "off_topic_ended": "Ended: joking",
+}
+
+
+@router.get("/calls/export")
+async def export_history(
+    branch_id: str | None = None,
+    status: str | None = None,
+    outcome: str | None = None,
+    search: str | None = None,
+    from_: date | None = Query(default=None, alias="from"),
+    to: date | None = None,
+    session: AsyncSession = Depends(get_session),
+):
+    """The filtered call history as an Excel file (same filters as the list, all pages)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font
+
+    stmt = _history_query(branch_id, status, outcome, search, from_, to)
+    rows = await session.scalars(stmt.order_by(Call.queued_at.desc()).limit(EXPORT_LIMIT))
+    names = await branch_names()
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Calls"
+    ws.append(EXPORT_HEADERS)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    for c in rows:
+        when = (c.dialled_at or c.queued_at).astimezone(DHAKA)
+        ws.append([
+            when.date(), when.strftime("%H:%M"), c.employee_name, c.employee_id, c.phone_masked,
+            names.get(c.branch_id, c.branch_id), SOURCE_LABELS.get(c.source, c.source),
+            STATUS_LABELS.get(c.status, c.status), OUTCOME_LABELS.get(c.outcome, c.outcome or ""),
+            c.duration_secs, c.credits_used, c.summary_bn or "",
+        ])
+    for col, width in zip("ABCDEFGHIJKL", (12, 7, 24, 16, 15, 28, 11, 14, 15, 12, 12, 80)):
+        ws.column_dimensions[col].width = width
+    for row in ws.iter_rows(min_row=2):
+        row[0].number_format = "yyyy-mm-dd"
+        row[11].alignment = Alignment(wrap_text=True, vertical="top")
+    ws.freeze_panes = "A2"
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    name = f"call-history-{from_ or 'all'}-to-{to or now_utc().astimezone(DHAKA).date()}.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @router.get("/calls/{call_id}")

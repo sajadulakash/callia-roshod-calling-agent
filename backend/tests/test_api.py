@@ -358,3 +358,19 @@ async def test_initiation_failure_webhook(api, sm):
 async def test_health(api):
     r = await api.get("/health")
     assert r.json()["database"] is True and r.json()["roshod"] is True
+
+
+async def test_call_history_exports_filtered_rows_as_excel(api, sm):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    await login(api)
+    await live_call(sm, "E2")
+    r = await api.get("/api/calls/export")
+    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"]
+    assert "attachment" in r.headers["content-disposition"]
+    ws = load_workbook(BytesIO(r.content)).active
+    assert [c.value for c in ws[1]][:3] == ["Date", "Time", "Employee"]
+    listed = (await api.get("/api/calls", params={"page_size": 200})).json()["total"]
+    assert listed >= 1 and ws.max_row - 1 == listed
+    none = await api.get("/api/calls/export", params={"search": "no-such-person-xyz"})
+    assert load_workbook(BytesIO(none.content)).active.max_row == 1

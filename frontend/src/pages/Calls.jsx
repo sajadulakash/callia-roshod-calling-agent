@@ -28,6 +28,11 @@ export default function Calls() {
 
   useEffect(() => setPage(1), [branchId, q, status, outcome, from, to]);
 
+  const filters = { branch_id: branchId, search: q, status, outcome, from, to };
+  const exportQuery = new URLSearchParams(
+    Object.entries(filters).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+  ).toString();
+
   const { data, error, loading, reload } = useApi(
     '/calls',
     { branch_id: branchId, search: q, status, outcome, from, to, page, page_size: PAGE_SIZE },
@@ -70,6 +75,15 @@ export default function Calls() {
           <span>To</span>
           <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
         </label>
+        <a
+          className={`btn btn-excel toolbar-end${data?.total ? '' : ' disabled'}`}
+          href={`/api/calls/export${exportQuery ? `?${exportQuery}` : ''}`}
+          download
+          aria-disabled={!data?.total}
+          onClick={(e) => !data?.total && e.preventDefault()}
+        >
+          Export Excel
+        </a>
       </div>
       <DataState
         data={data}

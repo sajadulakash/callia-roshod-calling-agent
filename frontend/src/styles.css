@@ -429,3 +429,7 @@ td.row-actions.stack > * + * { margin-top: 0.35rem; }
 .day-chip input { position: absolute; opacity: 0; width: 0; height: 0; }
 .day-chip.on { background: var(--primary-soft); border-color: #9fcbb6; color: var(--primary-dark); }
 .day-chip:focus-within { outline: 3px solid rgba(31, 111, 80, 0.3); outline-offset: 1px; }
+.toolbar-end { margin-left: auto; text-decoration: none; }
+.btn.disabled { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
+.btn-excel { background: #217346; color: #fff; border-color: #217346; }
+.btn-excel:hover:not(.disabled) { background: #185c37; border-color: #185c37; }
