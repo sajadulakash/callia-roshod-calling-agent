@@ -115,8 +115,11 @@ export const OUTCOME_LABELS = {
   interested: 'Interested',
   not_interested: 'Not interested',
   callback_requested: 'Asked for a callback',
+  busy: 'Busy',
   do_not_call: 'Do not call',
   wrong_person: 'Wrong person',
+  rude_ended: 'Ended: rude',
+  off_topic_ended: 'Ended: joking',
   dropped: 'Call dropped',
 };
 
@@ -124,8 +127,11 @@ export const OUTCOME_TONES = {
   interested: 'good',
   not_interested: 'neutral',
   callback_requested: 'info',
+  busy: 'neutral',
   do_not_call: 'bad',
   wrong_person: 'warn',
+  rude_ended: 'bad',
+  off_topic_ended: 'warn',
   dropped: 'warn',
 };
 

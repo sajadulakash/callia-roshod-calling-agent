@@ -51,6 +51,11 @@ class Telephony(Protocol):
     async def get_conversation(self, conversation_id: str) -> dict | None: ...
 
 
+# How long a call may ring before it is given up. Kept short: when someone rejects a call,
+# international routes into Bangladesh often re-ring the phone until this runs out.
+RING_SECONDS = 25
+
+
 class HangupUnavailable(RuntimeError):
     """The phone line cannot be ended from here (no Twilio details)."""
 
@@ -71,7 +76,7 @@ class ElevenLabsTelephony:
                 "conversation_config_override": {"conversation": {"max_duration_seconds": max_call_seconds}},
             },
             "call_recording_enabled": False,
-            "telephony_call_config": {"ringing_timeout_secs": 40, "twilio_call_recording_enabled": False},
+            "telephony_call_config": {"ringing_timeout_secs": RING_SECONDS, "twilio_call_recording_enabled": False},
         }
         try:
             async with httpx.AsyncClient(timeout=15) as client:
@@ -111,6 +116,9 @@ class ElevenLabsTelephony:
         url = TWILIO_CALL.format(sid=self.s.twilio_account_sid, call_sid=call_sid)
         async with httpx.AsyncClient(timeout=10) as client:
             r = await client.post(url, data={"Status": "completed"}, auth=self._twilio_auth())
+            if r.status_code < 400 and (r.json() or {}).get("status") in ("queued", "ringing"):
+                # A call that is still ringing must be cancelled, not completed.
+                r = await client.post(url, data={"Status": "canceled"}, auth=self._twilio_auth())
         if r.status_code >= 400:
             raise RuntimeError(f"Twilio could not end the call (HTTP {r.status_code}).")
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import asyncio
 from datetime import timedelta
 from decimal import Decimal
@@ -481,3 +482,31 @@ async def test_without_twilio_a_call_that_never_connects_closes_after_two_minute
     assert await monitor_live(seeded, phone, NOW + timedelta(seconds=60)) == 0
     assert await monitor_live(seeded, phone, NOW + timedelta(seconds=150)) == 1
     assert (await statuses(seeded))["E2"].startswith("no_answer")
+
+
+@pytest.mark.parametrize("outcome", ["busy", "rude_ended", "off_topic_ended"])
+async def test_difficult_call_outcomes_are_saved(seeded, roshod, phone, outcome):
+    await queue(seeded, roshod, "E2")
+    await engine(seeded, roshod, phone).dispatch(NOW)
+    phone.status.clear()
+    async with seeded() as s:
+        conv = (await s.scalar(select(Call).where(Call.employee_id == "E2"))).conversation_id
+    phone.conversations = {conv: {
+        "conversation_id": conv, "status": "done",
+        "metadata": {"start_time_unix_secs": int(NOW.timestamp()) + 5, "call_duration_secs": 40},
+        "transcript": [{"role": "user", "message": "x"}],
+        "analysis": {"data_collection_results": {"outcome": {"value": outcome}}},
+    }}
+    assert await monitor_live(seeded, phone, NOW + timedelta(minutes=2)) == 1
+    async with seeded() as s:
+        call = await s.scalar(select(Call).where(Call.employee_id == "E2"))
+        assert (call.status, call.outcome) == ("completed", outcome)
+
+
+def test_prompt_covers_difficult_calls():
+    from app.voice import prompt
+    for word in ("ANGRY or RUDE", "JOKING or NONSENSE", "BUSY", "SILENCE", "CLEAR REFUSAL",
+                 "DO NOT CALL AGAIN", "WRONG PERSON", "ROBOT?"):
+        assert word in prompt.SYSTEM_PROMPT
+    for o in ("busy", "rude_ended", "off_topic_ended"):
+        assert o in prompt.DATA_COLLECTION["outcome"]["description"]

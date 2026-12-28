@@ -96,7 +96,8 @@ async def overview(from_: date | None = Query(default=None, alias="from"), to: d
     dialled = [c for c in rows if c.dialled_at is not None]
     received = [c for c in dialled if c.answered_at is not None]
     talk = [c.duration_secs for c in received if c.duration_secs]
-    outcomes = {k: 0 for k in ("interested", "not_interested", "callback_requested", "do_not_call", "wrong_person", "dropped")}
+    outcomes = {k: 0 for k in ("interested", "not_interested", "callback_requested", "busy", "do_not_call",
+                               "wrong_person", "rude_ended", "off_topic_ended", "dropped")}
     for c in received:
         if c.outcome in outcomes:
             outcomes[c.outcome] += 1

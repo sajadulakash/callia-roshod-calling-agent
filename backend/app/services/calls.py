@@ -19,7 +19,8 @@ from . import audit, events, permissions
 from .app_settings import AppSettings
 from .eligibility import MESSAGES, Eligibility, check_eligibility, gather_facts
 
-OUTCOMES = {"interested", "not_interested", "callback_requested", "do_not_call", "wrong_person", "dropped"}
+OUTCOMES = {"interested", "not_interested", "callback_requested", "do_not_call", "wrong_person", "dropped",
+            "busy", "rude_ended", "off_topic_ended"}
 # Outcomes saved by tools during the call win over the after-call analysis.
 TOOL_OUTCOMES = {"callback_requested", "do_not_call", "wrong_person"}
 

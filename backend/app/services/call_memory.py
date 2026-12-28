@@ -33,7 +33,7 @@ def _what_happened(c: Call) -> str:
     if c.status in ("failed", "cancelled", "ended_by_staff"):
         return "not_connected"
     if c.outcome:
-        return c.outcome  # interested, not_interested, callback_requested, do_not_call, wrong_person, dropped
+        return c.outcome  # see calls.OUTCOMES (e.g. interested, busy, rude_ended, dropped)
     return "dropped" if c.identity_ok else "answered_briefly"
 
 
