@@ -50,6 +50,9 @@ function UploadForm({ onDone }) {
       </label>
       <ActionError error={error} onClose={() => setError(null)} />
       <div className="form-actions">
+        <a className="btn btn-excel" href="/api/credit-lists/template" download>
+          Download template
+        </a>
         <button type="submit" className="btn btn-primary" disabled={busy || !file}>
           {busy ? 'Uploading…' : 'Upload'}
         </button>

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from io import BytesIO
+
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_session
@@ -26,6 +29,44 @@ def upload_out(u) -> dict:
         "rows_skipped": u.rows_skipped, "duplicate_ids": u.duplicate_ids, "credit_total": float(u.credit_total),
         "uploaded_at": u.uploaded_at.isoformat() if u.uploaded_at else None,
     }
+
+
+TEMPLATE_HEADERS = ["Customer ID", "Name", "Phone", "Credit Balance", "Store Code", "Customer Gender", "Address",
+                    "Unit Name", "Customer City", "Expire Date", "Spent Credit", "Employee Type"]
+TEMPLATE_ROWS = [
+    ["100001", "Sample Name", "017XXXXXXXX", 3000, "SH-004", "Male", "Sewing", "Unit 1", "Dhaka", "2027-01-31", "", ""],
+    ["100002", "Sample Name 2", "018XXXXXXXX", 2500, "SH-004", "Female", "Finishing", "Unit 2", "Dhaka", "2027-01-31",
+     1200, "Regular"],
+]
+
+
+@router.get("/credit-lists/template")
+async def template():
+    """A blank credit list in the upload format: required columns first (bold), two sample rows."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Credit list"
+    ws.append(TEMPLATE_HEADERS)
+    for i, cell in enumerate(ws[1]):
+        cell.font = Font(bold=i < len(credit_lists.REQUIRED))
+    for row in TEMPLATE_ROWS:
+        ws.append(row)
+    for col, width in zip("ABCDEFGHIJKL", (13, 22, 15, 15, 12, 16, 14, 12, 14, 13, 13, 15)):
+        ws.column_dimensions[col].width = width
+    for row in ws.iter_rows(min_row=2):
+        row[0].number_format = row[2].number_format = "@"  # keep IDs and phone numbers as text
+    ws.freeze_panes = "A2"
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="credit-list-template.xlsx"'},
+    )
 
 
 @router.get("/credit-lists")

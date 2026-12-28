@@ -374,3 +374,12 @@ async def test_call_history_exports_filtered_rows_as_excel(api, sm):
     assert listed >= 1 and ws.max_row - 1 == listed
     none = await api.get("/api/calls/export", params={"search": "no-such-person-xyz"})
     assert load_workbook(BytesIO(none.content)).active.max_row == 1
+
+
+async def test_credit_list_template_is_in_the_upload_format(api):
+    from app.services import credit_lists
+    await login(api)
+    r = await api.get("/api/credit-lists/template")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    parsed = credit_lists.parse("credit-list-template.xlsx", r.content)
+    assert len(parsed.rows) == 2 and parsed.rows[1].buyer_type == "regular"
