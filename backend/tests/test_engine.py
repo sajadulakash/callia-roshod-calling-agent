@@ -573,3 +573,14 @@ def test_prompt_never_prices_items_above_mrp():
     rule = prompt.SYSTEM_PROMPT.split("- PRICE_CHECK")[1].split("OUTSIDE PRICE")[0]
     assert "never bring it up yourself" in rule and "not even the MRP" in rule and "never" in rule
     assert "দাম এখন নিশ্চিত বলতে পারছি না" in rule
+
+
+async def test_cost_is_blank_until_rates_are_set(seeded):
+    from app.services import app_settings, usage
+    async with seeded() as s:
+        settings = await app_settings.load(s)
+        settings.twilio_usd_per_minute = 0
+        st = await usage.summary(s, settings)
+        assert st["cost_per_minute_bdt"] is None and st["cost_two_minute_call_bdt"] is None
+        settings.twilio_usd_per_minute, settings.usd_to_bdt = 0.06, 120
+        assert (await usage.summary(s, settings))["cost_per_minute_bdt"] > 0

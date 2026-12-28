@@ -47,6 +47,7 @@ async def summary(session: AsyncSession, s: AppSettings) -> dict:
     usd_per_credit = (s.plan_price_usd / s.monthly_credit_budget) if s.monthly_credit_budget else 0
     minute_usd = per_minute * usd_per_credit + s.twilio_usd_per_minute
     two_min_usd = 2 * minute_usd
+    cost_known = bool(s.twilio_usd_per_minute and s.usd_to_bdt and s.plan_price_usd)
     budget = s.monthly_credit_budget or 0
     left = max(0, budget - used)
     return {
@@ -57,8 +58,9 @@ async def summary(session: AsyncSession, s: AppSettings) -> dict:
         "talk_minutes_month": round(minutes_month / 60, 1),
         "credits_per_minute": per_minute,
         "credits_per_minute_measured": measured is not None,
-        "cost_per_minute_usd": round(minute_usd, 4),
-        "cost_per_minute_bdt": round(minute_usd * s.usd_to_bdt, 2),
-        "cost_two_minute_call_bdt": round(two_min_usd * s.usd_to_bdt, 2),
+        # Not shown until the Twilio rate and the exchange rate are both set (0 = not set).
+        "cost_per_minute_usd": round(minute_usd, 4) if cost_known else None,
+        "cost_per_minute_bdt": round(minute_usd * s.usd_to_bdt, 2) if cost_known else None,
+        "cost_two_minute_call_bdt": round(two_min_usd * s.usd_to_bdt, 2) if cost_known else None,
         "calls_left_this_month": int(left / (2 * per_minute)) if per_minute else None,
     }

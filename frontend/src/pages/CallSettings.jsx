@@ -459,12 +459,12 @@ function CostSummary({ status }) {
     <div className="stats">
       <div className="stat">
         <div className="stat-label">Cost per minute</div>
-        <div className="stat-value">৳{formatNumber(status.cost_per_minute_bdt)}</div>
-        <div className="stat-note">${status.cost_per_minute_usd}</div>
+        <div className="stat-value">{status.cost_per_minute_bdt == null ? '—' : `৳${formatNumber(status.cost_per_minute_bdt)}`}</div>
+        {status.cost_per_minute_usd != null && <div className="stat-note">${status.cost_per_minute_usd}</div>}
       </div>
       <div className="stat">
         <div className="stat-label">Per 2-min call</div>
-        <div className="stat-value">৳{formatNumber(status.cost_two_minute_call_bdt)}</div>
+        <div className="stat-value">{status.cost_two_minute_call_bdt == null ? '—' : `৳${formatNumber(status.cost_two_minute_call_bdt)}`}</div>
       </div>
       <div className="stat">
         <div className="stat-label">Credits per minute</div>

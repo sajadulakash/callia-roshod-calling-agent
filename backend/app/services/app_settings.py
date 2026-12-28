@@ -34,8 +34,8 @@ DEFAULTS: dict[str, Any] = {
     "stop_at_budget": True,
     # For cost estimates on the Call settings page.
     "plan_price_usd": 22,  # ElevenLabs plan per month (gives monthly_credit_budget credits)
-    "twilio_usd_per_minute": 0.0644,  # Twilio Bangladesh mobile + media stream
-    "usd_to_bdt": 124.75,
+    "twilio_usd_per_minute": 0,  # 0 = not set yet: cost per minute is not shown
+    "usd_to_bdt": 0,  # 0 = not set yet
     # Per-branch changes, e.g. {"HAMIM": {"calling_hours": {...}, "calling_paused": true}}.
     # Anything not set for a branch uses the default above.
     "branch_overrides": {},
@@ -75,8 +75,8 @@ class AppSettings:
     monthly_credit_budget: int = 131000
     stop_at_budget: bool = True
     plan_price_usd: float = 22
-    twilio_usd_per_minute: float = 0.0644
-    usd_to_bdt: float = 124.75
+    twilio_usd_per_minute: float = 0
+    usd_to_bdt: float = 0
     branch_overrides: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
