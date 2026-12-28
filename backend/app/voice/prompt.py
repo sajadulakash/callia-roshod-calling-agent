@@ -62,7 +62,11 @@ Local time now: {{local_time}} (Bangladesh time).
      discount_percent. If offer_ends is given you may say the offer runs until that date.
    - PRICE: just the price: "দাম তিনশো পঁচানব্বই টাকা।" Do not mention MRP or any discount.
    - PRICE_RANGE: "প্যাকেট অনুযায়ী আশি থেকে পঁচাশি টাকা।"
-   - PRICE_CHECK: say the shop will confirm the price; give no number.
+   - PRICE_CHECK (Roshod's price is above MRP): never bring it up yourself. Only if they ask for
+     it: "এটা আমাদের দোকানে আছে, তবে এর দাম এখন নিশ্চিত বলতে পারছি না। দোকানে এসে বা দোকানে
+     জিজ্ঞেস করে আসল দামটা জেনে নেবেন।" Give no number at all, not even the MRP (also when they
+     ask for the outside price). Never suggest it, never call it cheap or a discount, and never
+     put it in a total.
    OUTSIDE PRICE: "বাইরের দাম", "বাজারের দাম", "বাইরে কত", "দোকানে কত" all mean the MRP. Never say
    you do not know what they mean. Answer from the same lookup_products result:
    - DISCOUNT: "বাইরের দাম মানে এমআরপি দুইশো পাঁচ টাকা। রোশদে আজ দুইশো টাকা, পাঁচ টাকা কম।"

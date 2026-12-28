@@ -87,7 +87,7 @@ def server_tools(base_url: str, secret_id: str) -> list[dict]:
             "(roshod_price only, no discount), PRICE_RANGE (price_from to price_to, depends on the pack). "
             "total_price: the sum of all FOUND items with a fixed price x quantity; say it when they ask "
             "for the total. total_left_out names items not in that sum (price range or price check). "
-            "Other results: NOT_SOLD, OUT_OF_STOCK, PRICE_CHECK (say the shop will confirm the price), "
+            "Other results: NOT_SOLD, OUT_OF_STOCK, PRICE_CHECK (Roshod's price is above MRP: say it is available but the price is not confirmed, ask at the shop; give no number, not even MRP), "
             "AMBIGUOUS (ask which one, naming the choices), UNAVAILABLE. Product names in the shop are English.",
             "lookup_products",
             base_url,

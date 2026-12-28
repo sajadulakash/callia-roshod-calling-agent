@@ -566,3 +566,10 @@ def test_prompt_mentions_campaigns_on_every_call_and_never_sounds_pushy():
     assert "# CAMPAIGNS" in p and "running_campaigns" in p
     talk = p.split("# WHEN THEY TALK OVER YOU")[1].split("#")[0]
     assert "never say \"একটু শুনুন\"" in talk and "hold_the_floor" not in p
+
+
+def test_prompt_never_prices_items_above_mrp():
+    from app.voice import prompt
+    rule = prompt.SYSTEM_PROMPT.split("- PRICE_CHECK")[1].split("OUTSIDE PRICE")[0]
+    assert "never bring it up yourself" in rule and "not even the MRP" in rule and "never" in rule
+    assert "দাম এখন নিশ্চিত বলতে পারছি না" in rule
