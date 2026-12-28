@@ -127,12 +127,16 @@ def row_to_price(shop_id: str, r) -> BranchPrice:
     )
 
 
+# A kept price list older than this is never quoted (the POS guide allows a few minutes).
+STALE_SECONDS = 300
+
 class ChainlinkPrices:
     def __init__(self, url: str, cache_seconds: float = 120, timeout: float = 8) -> None:
         if not url:
             raise RuntimeError("PRICE_SOURCE=chainlink needs ANALYST_RO_URL in .env.")
         self._dsn = _dsn(url)
         self._cache_seconds = cache_seconds
+        self._refreshing: set[str] = set()
         self._timeout = timeout
         self._pool: asyncpg.Pool | None = None
         self._pool_lock = asyncio.Lock()
@@ -189,10 +193,22 @@ class ChainlinkPrices:
         return branches
 
     async def catalog(self, shop_id: str) -> list[BranchPrice]:
-        """Every product sold at this shop, priced for today (kept for a few minutes)."""
+        """Every product sold at this shop, priced for today (kept for a few minutes).
+
+        Up to STALE_SECONDS old, the kept copy is returned at once and refreshed in the
+        background, so a long call never waits for a reload mid-conversation.
+        """
         hit = self._catalogs.get(shop_id)
-        if hit and time.monotonic() - hit[0] < self._cache_seconds:
-            return hit[1]
+        if hit:
+            age = time.monotonic() - hit[0]
+            if age < self._cache_seconds:
+                return hit[1]
+            if age < STALE_SECONDS:
+                self.prefetch(shop_id)
+                return hit[1]
+        return await self._load(shop_id)
+
+    async def _load(self, shop_id: str) -> list[BranchPrice]:
         lock = self._locks.setdefault(shop_id, asyncio.Lock())
         async with lock:
             hit = self._catalogs.get(shop_id)
@@ -212,11 +228,17 @@ class ChainlinkPrices:
         if hit and time.monotonic() - hit[0] < self._cache_seconds * 0.75:
             return
 
+        if shop_id in self._refreshing:
+            return
+        self._refreshing.add(shop_id)
+
         async def run() -> None:
             try:
-                await self.catalog(shop_id)
+                await self._load(shop_id)
             except RoshodUnavailable:
                 pass
+            finally:
+                self._refreshing.discard(shop_id)
 
         asyncio.get_running_loop().create_task(run())
 

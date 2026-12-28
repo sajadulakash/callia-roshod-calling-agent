@@ -11,13 +11,23 @@ from . import prompt
 
 AGENT_NAME = "Callia - Roshod"
 LANGUAGE = "bn"
-LLM = "claude-opus-5-5"  # keep this model
+LLM = "claude-opus-5-5"  # default; AGENT_LLM in .env or setup_agent --llm switches it for a speed test
+LLMS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")  # offered by ElevenLabs
 VOICE_ID = "cgSgspJ2msm6clMCkdW9"  # Jessica. Planned: Israt bAflOx3qWJ0dSskWpOUH once added to My Voices
 TTS_MODEL = "eleven_v4_turbo"
 SPEECH_SPEED = 0.95
 # Shortened from the old "জি ভাই..." because this version also calls women.
-# No automatic thinking filler: it fired on every slow reply ("জি..." even after "call কেটে দেন").
-# Callia says a short check line itself, only before a lookup (see prompt CHECKING).
+# Callia says a short check line itself before a lookup (prompt CHECKING). Only a reply that is
+# still silent after FILLER_SECONDS gets a filler, and the model writes it to fit the moment:
+# a fixed "জি..." sounded wrong after "call কেটে দেন".
+FILLER_SECONDS = 2.5
+FILLER_PROMPT = (
+    "You are still preparing your answer. Write one very short Bangla phrase, at most four words, "
+    "that fits this moment, to fill the silence. If they asked for a price, a total, a discount or "
+    "their credit: 'একটু দেখে নিচ্ছি...'. If they asked to end the call, said goodbye or asked not to "
+    "be called: 'ঠিক আছে...'. Otherwise 'আচ্ছা...' or 'বুঝেছি...'. Never 'জি'. No numbers, no names, "
+    "no questions."
+)
 SMALL_SOUNDS = ["হ্যাঁ", "হ্যাঁ হ্যাঁ", "হ্যালো", "হ্যালো হ্যালো", "হুম", "হুঁ", "জি", "জি জি", "আচ্ছা", "ও", "ওকে", "ঠিক আছে"]
 TOOL_SECRET_NAME = "callia_roshod_tool_secret"
 
@@ -30,18 +40,6 @@ END_CALL_TOOL = {
     "params": {"system_tool_type": "end_call"},
 }
 
-HOLD_TOOL = {
-    "type": "client",
-    "name": "hold_the_floor",
-    "description": (
-        "Makes your NEXT reply impossible to interrupt. Use it only when the person has cut you off twice in a "
-        "row, or fires several questions at once. Not for polite questions, anger, a refusal or 'do not call'. "
-        "At most twice per call."
-    ),
-    "expects_response": False,
-    "pre_tool_speech": "off",
-    "interruption_mode": "disable_during_tool_and_turn",
-}
 
 
 def _obj(properties: dict[str, Any], required: list[str]) -> dict:
@@ -75,7 +73,8 @@ def server_tools(base_url: str, secret_id: str) -> list[dict]:
         webhook_tool(
             "confirm_identity",
             "Call right after the person answers whether they are the employee. confirmed=true only if they "
-            "clearly said yes. Returns the pitch, credit left, spending and campaign sentence when confirmed.",
+            "clearly said yes. Returns the pitch, credit left, spending, campaign sentence, running_campaigns "
+            "(mention on every call), past calls and today_discounts (top three, if ready) when confirmed.",
             "confirm_identity",
             base_url,
             secret_id,
@@ -173,7 +172,9 @@ def server_tools(base_url: str, secret_id: str) -> list[dict]:
     ]
 
 
-def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 300) -> dict:
+def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 300, llm: str = LLM) -> dict:
+    if llm not in LLMS:
+        raise ValueError(f"Unknown LLM {llm!r}; choose one of {', '.join(LLMS)}")
     return {
         "agent": {
             "language": LANGUAGE,
@@ -191,12 +192,12 @@ def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 3
             },
             "prompt": {
                 "prompt": prompt.SYSTEM_PROMPT,
-                "llm": LLM,
+                "llm": llm,
                 "temperature": 0.3,
                 "reasoning_effort": "low",
                 # Everything goes in "tools": when tools are sent, ElevenLabs drops "built_in_tools",
                 # so end_call must be here or Callia can never hang up.
-                "tools": [END_CALL_TOOL, HOLD_TOOL, *server_tools(base_url, secret_id)],
+                "tools": [END_CALL_TOOL, *server_tools(base_url, secret_id)],
             },
         },
         "tts": {"model_id": TTS_MODEL, "voice_id": VOICE_ID, "speed": SPEECH_SPEED},
@@ -206,7 +207,15 @@ def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 3
             "turn_timeout": 4.0,
             "interruption_ignore_terms": SMALL_SOUNDS,
             "transcribe_on_disabled_interruptions": True,
-            "soft_timeout_config": {"timeout_seconds": -1},  # -1 = off
+            "soft_timeout_config": {
+                "timeout_seconds": FILLER_SECONDS,
+                "message": "আচ্ছা...",  # only if the model cannot write one in time
+                "use_llm_generated_message": True,
+                "llm_generated_message_prompt_override": FILLER_PROMPT,
+                "max_soft_timeouts_per_generation": 1,
+                "randomize_fillers": False,
+                "additional_soft_timeout_messages": [],
+            },
         },
         "vad": {"background_voice_detection": True},
         "conversation": {"max_duration_seconds": max_call_seconds},

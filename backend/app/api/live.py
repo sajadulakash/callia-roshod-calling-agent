@@ -10,9 +10,12 @@ import logging
 import asyncpg
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from sqlalchemy import select
+
 from ..config import get_settings
 from ..db import asyncpg_dsn, sessionmaker
-from ..models import StaffUser
+from ..models import Call, StaffUser
+from ..roshod import get_source
 from ..security import SESSION_COOKIE, read_session, session_valid
 from ..services.events import CHANNEL
 
@@ -20,10 +23,23 @@ router = APIRouter()
 log = logging.getLogger("callia.live")
 
 
+ACTIVE = ("queued", "ringing", "in_progress")
+
+
+async def prefetch_live_branches() -> None:
+    """Start loading the prices of every branch with a queued or live call, so the first
+    price question on a call never waits for the POS database."""
+    async with sessionmaker()() as session:
+        branch_ids = set(await session.scalars(select(Call.branch_id).where(Call.status.in_(ACTIVE))))
+    for branch_id in branch_ids:
+        get_source().prefetch(branch_id)
+
+
 class Hub:
     def __init__(self) -> None:
         self.clients: set[WebSocket] = set()
         self._task: asyncio.Task | None = None
+        self._prefetching = False
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._listen_forever())
@@ -44,6 +60,8 @@ class Hub:
                 while True:
                     payload = await queue.get()
                     await self.broadcast(payload)
+                    if '"calls"' in payload or '"queue"' in payload:
+                        self._prefetch_soon()
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001
@@ -53,6 +71,21 @@ class Hub:
                 if conn is not None:
                     with contextlib.suppress(Exception):
                         await conn.close()
+
+    def _prefetch_soon(self) -> None:
+        if self._prefetching:
+            return
+        self._prefetching = True
+
+        async def run() -> None:
+            try:
+                await prefetch_live_branches()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("price prefetch failed: %s", exc)
+            finally:
+                self._prefetching = False
+
+        asyncio.create_task(run())
 
     async def broadcast(self, payload: str) -> None:
         for ws in list(self.clients):

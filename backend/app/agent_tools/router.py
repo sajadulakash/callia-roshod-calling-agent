@@ -82,7 +82,22 @@ async def confirm_identity(request: Request, call: Call = Depends(current_call),
     call.pitch = context["pitch"]
     await events.notify(session, "calls")
     await session.commit()
-    return {"result": "CONFIRMED", **context, "past_calls": past}
+    discounts = await _ready_discounts(call.branch_id)
+    return {"result": "CONFIRMED", **context, "past_calls": past, **discounts}
+
+
+async def _ready_discounts(branch_id: str) -> dict:
+    """Top discounts for the confirmation reply, saving a get_discounts round trip.
+    Waits at most 0.3 s: prices are normally loaded already (see live.prefetch_live_branches)."""
+    try:
+        prices = await asyncio.wait_for(asyncio.shield(get_source().catalog(branch_id)), timeout=0.3)
+    except Exception:  # noqa: BLE001  (still loading or unavailable: Callia can call get_discounts)
+        return {}
+    top = savings.top_discounts(prices, limit=3)
+    if top.get("result") != "OK":
+        return {}
+    keep = ("name_bn", "mrp", "roshod_price", "discount_percent")
+    return {"today_discounts": [{k: i[k] for k in keep if k in i} for i in top["items"]]}
 
 
 @router.post("/lookup_products")

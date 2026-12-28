@@ -532,7 +532,37 @@ def test_no_automatic_filler_and_check_line_only_before_lookups():
     from app.voice import prompt
     from app.voice.agent_config import conversation_config
     cfg = conversation_config("https://example.test", "secret-id", 300)
-    assert cfg["turn"]["soft_timeout_config"] == {"timeout_seconds": -1}
+    soft = cfg["turn"]["soft_timeout_config"]
+    assert soft["use_llm_generated_message"] is True and soft["timeout_seconds"] == 2.5
+    assert "Never 'জি'" in soft["llm_generated_message_prompt_override"]
     assert "একটু দেখে নিচ্ছি।" in prompt.SYSTEM_PROMPT
     assert "Never say a check line before end_call" in prompt.SYSTEM_PROMPT
     assert "DIRECT ANSWERS" in prompt.SYSTEM_PROMPT and "total_price" in prompt.SYSTEM_PROMPT
+
+
+def test_model_switch_and_eager_turns():
+    from app.voice.agent_config import conversation_config
+    cfg = conversation_config("https://example.test", "secret-id", 300, llm="claude-haiku-5-5")
+    assert cfg["agent"]["prompt"]["llm"] == "claude-haiku-5-5"
+    assert cfg["turn"]["turn_eagerness"] == "normal"
+    assert conversation_config("https://example.test", "s")["agent"]["prompt"]["llm"] == "claude-opus-5-5"
+    with pytest.raises(ValueError):
+        conversation_config("https://example.test", "s", llm="gpt-4")
+
+
+async def test_queued_calls_start_loading_their_shop_prices(seeded, roshod, monkeypatch):
+    from app.api import live
+    await queue(seeded, roshod, "E2")
+    asked = []
+    monkeypatch.setattr(roshod, "prefetch", lambda branch_id: asked.append(branch_id))
+    monkeypatch.setattr(live, "get_source", lambda: roshod)
+    await live.prefetch_live_branches()
+    assert asked == [(await roshod.get_employee("E2")).branch_id]
+
+
+def test_prompt_mentions_campaigns_on_every_call_and_never_sounds_pushy():
+    from app.voice import prompt
+    p = prompt.SYSTEM_PROMPT
+    assert "# CAMPAIGNS" in p and "running_campaigns" in p
+    talk = p.split("# WHEN THEY TALK OVER YOU")[1].split("#")[0]
+    assert "never say \"একটু শুনুন\"" in talk and "hold_the_floor" not in p

@@ -130,3 +130,31 @@ async def test_sample_employees_sit_in_real_shops():
     assert purchases and all(p.branch_id == hamim for p in purchases)
     page = await src.list_prices(hamim, "salt", 1, 50, in_stock=True)
     assert page.total == 2
+
+
+async def test_prices_stay_ready_during_a_long_call(monkeypatch):
+    """An expired copy is served at once and refreshed in the background (never mid-call waits)."""
+    import asyncio
+
+    from app.roshod import chainlink
+
+    src = chainlink.ChainlinkPrices("postgresql://u:p@localhost/db", cache_seconds=120)
+    loads = []
+
+    async def fake_fetch(sql, *args, **kw):
+        loads.append(args)
+        return []
+
+    monkeypatch.setattr(src, "_fetch", fake_fetch)
+    clock = [1000.0]
+    monkeypatch.setattr(chainlink.time, "monotonic", lambda: clock[0])
+    await src.catalog("S1")
+    assert len(loads) == 1
+    clock[0] += 200  # older than 2 minutes, younger than 5: served at once, refreshed behind
+    await src.catalog("S1")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert len(loads) == 2
+    clock[0] += 400  # far too old: loaded before answering
+    await src.catalog("S1")
+    assert len(loads) == 3

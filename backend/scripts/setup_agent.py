@@ -44,12 +44,15 @@ def check(settings) -> None:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--apply", action="store_true", help="Really create/update the agent on ElevenLabs.")
+    p.add_argument("--llm", choices=agent_config.LLMS, help="Model for this update (default: AGENT_LLM in .env).")
     args = p.parse_args()
     settings = get_settings()
+    llm = args.llm or settings.agent_llm
 
     if not args.apply:
-        config = agent_config.conversation_config(settings.public_base_url or "https://PUBLIC_BASE_URL", "SECRET_ID")
-        print(json.dumps({"tools": agent_config.tool_names(config), "llm": agent_config.LLM,
+        config = agent_config.conversation_config(settings.public_base_url or "https://PUBLIC_BASE_URL", "SECRET_ID",
+                                                  llm=llm)
+        print(json.dumps({"tools": agent_config.tool_names(config), "llm": llm,
                           "voice_id": agent_config.VOICE_ID, "first_message": config["agent"]["first_message"]},
                          ensure_ascii=False, indent=2))
         print("\nDry run only. Add --apply to create/update the agent.")
@@ -96,14 +99,14 @@ def main() -> None:
         print("WARNING: no post-call webhook (API key lacks webhook permission). Results arrive by backup fetch.")
 
     conversation_config = ConversationalConfig.model_validate(
-        agent_config.conversation_config(settings.public_base_url, secret_id)
+        agent_config.conversation_config(settings.public_base_url, secret_id, llm=llm)
     )
     platform = AgentPlatformSettingsRequestModel.model_validate(agent_config.platform_settings(webhook_id))
 
     if settings.elevenlabs_agent_id:
         client.conversational_ai.agents.update(settings.elevenlabs_agent_id, name=agent_config.AGENT_NAME,
                                                conversation_config=conversation_config, platform_settings=platform)
-        print("Updated the Roshod agent.")
+        print(f"Updated the Roshod agent (model: {llm}).")
     else:
         created = client.conversational_ai.agents.create(name=agent_config.AGENT_NAME,
                                                          conversation_config=conversation_config,

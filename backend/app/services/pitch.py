@@ -51,6 +51,16 @@ async def campaign_results(session: AsyncSession, roshod: RoshodSource, employee
     return camp.evaluate_all(active, purchases, balance), purchases
 
 
+# Campaigns running at the branch, mentioned on every confirmed call (prompt CAMPAIGNS).
+MAX_RUNNING = 2
+
+
+def running_payload(c) -> dict:
+    """A running campaign when the person's spending is not known: the offer only, no progress."""
+    return {"name": c.name, "type": c.type, "ends_on": c.ends_on.isoformat(),
+            "sentence_bn": c.reward_text_bn.strip(), "progress_bn": None}
+
+
 def campaign_payload(r: camp.CampaignResult) -> dict:
     c = r.campaign
     sentence = c.reward_text_bn.strip()  # said exactly as the admin wrote it
@@ -77,6 +87,7 @@ async def build_context(session: AsyncSession, roshod: RoshodSource, employee_id
     if not await spending_known(roshod, employee_id):
         # Credit lists without a spent amount: the credit given this month only.
         never = btype == "never"
+        active = await camp.active_campaigns(session, branch_id, today)
         return {
             "pitch": camp.NEVER_SPENT if never else camp.CREDIT_REMINDER,
             "what_to_do": (GUIDE[camp.NEVER_SPENT] + " " if never else "") + NO_SPENDING_GUIDE,
@@ -86,6 +97,7 @@ async def build_context(session: AsyncSession, roshod: RoshodSource, employee_id
             "spending_known": False,
             "campaign": None,
             "already_qualified": [],
+            "running_campaigns": [running_payload(c) for c in active[:MAX_RUNNING]],
             "other_offers_only_if_asked": False,
             "remember": "Credit is not free money: spending is deducted from salary; unspent credit stays in salary.",
         }
@@ -113,6 +125,7 @@ async def build_context(session: AsyncSession, roshod: RoshodSource, employee_id
         **note,
         "campaign": campaign_payload(reachable[0]) if reachable else None,
         "already_qualified": [campaign_payload(r) for r in qualified],
+        "running_campaigns": [campaign_payload(r) for r in results[:MAX_RUNNING]],
         "other_offers_only_if_asked": len(reachable) > 1,
         "remember": "Credit is not free money: spending is deducted from salary; unspent credit stays in salary.",
     }

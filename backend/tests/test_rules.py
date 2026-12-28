@@ -185,7 +185,7 @@ def test_callback_needs_a_time():
 def test_19_agent_config_always_includes_end_call():
     config = agent_config.conversation_config("https://example.test", "secret_x")
     names = agent_config.tool_names(config)
-    assert names[0] == "end_call" and "hold_the_floor" in names
+    assert names[0] == "end_call" and "hold_the_floor" not in names
     assert {"confirm_identity", "lookup_products", "get_credit", "get_campaigns", "schedule_callback",
             "mark_do_not_call", "mark_wrong_person"} <= set(names)
     assert "built_in_tools" not in config["agent"]["prompt"]

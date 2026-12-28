@@ -223,6 +223,8 @@ async def test_3_confirmed_identity_gets_pitch_and_exact_gap(api, sm):
     yes = (await api.post("/agent-tools/confirm_identity", headers=h, json={"confirmed": True})).json()
     assert yes["result"] == "CONFIRMED" and yes["pitch"] == "CAMPAIGN_GAP"
     assert yes["credit_left"] == 1800 and yes["campaign"]["gap"] == 300
+    assert yes["today_discounts"] and {"name_bn", "roshod_price"} <= set(yes["today_discounts"][0])
+    assert yes["running_campaigns"] and yes["running_campaigns"][0]["sentence_bn"]
     credit = (await api.post("/agent-tools/get_credit", headers=h)).json()
     assert credit["credit_left"] == 1800
     async with sm() as s:

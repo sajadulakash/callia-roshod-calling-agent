@@ -39,6 +39,8 @@ class Settings(BaseSettings):
 
     elevenlabs_api_key: str = ""
     elevenlabs_agent_id: str = ""
+    # Model for the agent: claude-opus-5-5 (default), or claude-sonnet-5-5 / claude-haiku-5-5 to compare speed.
+    agent_llm: str = "claude-opus-5-5"
     elevenlabs_phone_number_id: str = ""
     elevenlabs_webhook_secret: str = ""
     agent_tool_secret: str = ""
