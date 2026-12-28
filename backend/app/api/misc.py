@@ -160,16 +160,19 @@ async def prices(branch_id: str, search: str | None = None, page: int = 1, page_
 def campaign_out(c: Campaign, names: dict[str, str], today: date) -> dict:
     return {
         "id": c.id, "name": c.name, "branch_id": c.branch_id, "branch_name": names.get(c.branch_id, c.branch_id),
-        "type": c.type, "basis": c.basis, "threshold": money(c.threshold),
+        "type": c.type, "basis": c.basis, "threshold": money(c.threshold) if c.threshold is not None else None,
         "discount_amount": money(c.discount_amount) if c.discount_amount is not None else None,
         "reward_text_bn": c.reward_text_bn, "starts_on": c.starts_on.isoformat(), "ends_on": c.ends_on.isoformat(),
         "stopped_at": iso(c.stopped_at), "state": camp.campaign_state(c, today), "preview_bn": camp.preview(c),
     }
 
 
-def _check_campaign(type_: str, basis: str, discount: Decimal | None, starts: date, ends: date) -> None:
+def _check_campaign(type_: str, basis: str, discount: Decimal | None, starts: date, ends: date,
+                    threshold: Decimal | None = None) -> None:
     if ends < starts:
         raise error(400, "BAD_DATES", "The end date must be on or after the start date.")
+    if type_ != "other" and not (threshold and threshold > 0):
+        raise error(400, "SPEND_REQUIRED", "Enter the spend amount.")
     if type_ == "flat_discount" and not (discount and discount > 0):
         raise error(400, "DISCOUNT_REQUIRED", "A flat discount needs a discount amount above 0.")
 
@@ -193,7 +196,7 @@ async def preview(body: PreviewIn):
 @router.post("/campaigns")
 async def create_campaign(body: CampaignIn, user: StaffUser = Depends(current_user),
                           session: AsyncSession = Depends(get_session)):
-    _check_campaign(body.type, body.basis, body.discount_amount, body.starts_on, body.ends_on)
+    _check_campaign(body.type, body.basis, body.discount_amount, body.starts_on, body.ends_on, body.threshold)
     if body.branch_id not in await branch_names():
         raise error(400, "BAD_BRANCH", "Choose a branch.")
     c = Campaign(**body.model_dump(), created_by=user.id)
@@ -219,7 +222,7 @@ async def update_campaign(campaign_id: int, body: CampaignPatch, user: StaffUser
     old = {k: getattr(c, k) for k in changes}
     for k, v in changes.items():
         setattr(c, k, v)
-    _check_campaign(c.type, c.basis, c.discount_amount, c.starts_on, c.ends_on)
+    _check_campaign(c.type, c.basis, c.discount_amount, c.starts_on, c.ends_on, c.threshold)
     if c.type != "flat_discount":
         c.discount_amount = None
     await audit.log(session, audit.staff_actor(user), "campaign.update", str(c.id), old, changes)

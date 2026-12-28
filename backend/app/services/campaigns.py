@@ -17,6 +17,7 @@ from ..roshod.base import Purchase
 from .money import taka
 
 QUALIFIED, REACHABLE, OUT_OF_REACH = "QUALIFIED", "REACHABLE", "OUT_OF_REACH"
+OPEN = "OPEN"  # 'other' campaign with no spend amount: everyone can join, no progress to track
 NEVER_SPENT, CAMPAIGN_GAP, CREDIT_REMINDER = "NEVER_SPENT", "CAMPAIGN_GAP", "CREDIT_REMINDER"
 
 
@@ -29,6 +30,8 @@ class CampaignResult:
 
 
 def evaluate(c: Campaign, purchases: list[Purchase], balance: Decimal) -> tuple[str, Decimal]:
+    if c.threshold is None:
+        return OPEN, Decimal(0)
     inside = [p.amount for p in purchases if c.starts_on <= p.date <= c.ends_on]
 
     if c.basis == "cumulative":
@@ -73,7 +76,7 @@ def evaluate_all(campaigns: list[Campaign], purchases: list[Purchase], balance: 
         spent = sum((p.amount for p in purchases if c.starts_on <= p.date <= c.ends_on), Decimal(0))
         out.append(CampaignResult(c, result, gap, spent))
     # Smallest reachable gap first; Callia mentions only the first.
-    order = {REACHABLE: 0, QUALIFIED: 1, OUT_OF_REACH: 2}
+    order = {REACHABLE: 0, OPEN: 1, QUALIFIED: 2, OUT_OF_REACH: 3}
     out.sort(key=lambda r: (order[r.result], r.gap, r.campaign.id or 0))
     return out
 
@@ -87,7 +90,7 @@ def choose_pitch(ever_spent: bool, results: list[CampaignResult]) -> str:
 
 
 def reward_sentence_bn(
-    type_: str, basis: str, threshold: Decimal, discount_amount: Decimal | None, reward_text_bn: str,
+    type_: str, basis: str, threshold: Decimal | None, discount_amount: Decimal | None, reward_text_bn: str,
     spent_inside: Decimal | None = None, gap: Decimal | None = None,
 ) -> str:
     """What Callia says about a campaign: the admin's Bangla text, exactly as written."""
@@ -107,4 +110,4 @@ def progress_sentence_bn(basis: str, spent_inside: Decimal | None, gap: Decimal 
 
 
 def preview(c: Campaign) -> str:
-    return reward_sentence_bn(c.type, c.basis, Decimal(c.threshold), c.discount_amount, c.reward_text_bn)
+    return reward_sentence_bn(c.type, c.basis, c.threshold, c.discount_amount, c.reward_text_bn)

@@ -10,7 +10,7 @@ const TABS = [
   { key: 'upcoming', label: 'Upcoming' },
   { key: 'ended', label: 'Ended' },
 ];
-const TYPE_LABELS = { lottery: 'Lottery', flat_discount: 'Flat discount' };
+const TYPE_LABELS = { lottery: 'Lottery', flat_discount: 'Flat discount', other: 'Other' };
 const BASIS_LABELS = { per_purchase: 'In one purchase', cumulative: 'Total over the campaign' };
 const STATE_TONES = { active: 'good', upcoming: 'info', ended: 'neutral' };
 
@@ -44,7 +44,7 @@ function CampaignForm({ initial, editing, onClose, onSaved }) {
       branch_id: form.branch_id,
       type: form.type,
       basis: form.basis,
-      threshold: Number(form.threshold),
+      threshold: form.threshold === '' ? null : Number(form.threshold),
       discount_amount: form.type === 'flat_discount' ? Number(form.discount_amount) : null,
       reward_text_bn: form.reward_text_bn.trim(),
       starts_on: form.starts_on,
@@ -88,6 +88,7 @@ function CampaignForm({ initial, editing, onClose, onSaved }) {
             ))}
           </div>
         </fieldset>
+        {!(form.type === 'other' && form.threshold === '') && (
         <fieldset className="field span-2">
           <legend>In one purchase, or total over the campaign?</legend>
           <div className="radio-row">
@@ -101,9 +102,17 @@ function CampaignForm({ initial, editing, onClose, onSaved }) {
             </label>
           </div>
         </fieldset>
+        )}
         <label className="field">
-          <span>Spend at least (৳)</span>
-          <input type="number" min="1" step="1" value={form.threshold} onChange={(e) => set('threshold', e.target.value)} required />
+          <span>{form.type === 'other' ? 'Spend at least (৳, optional)' : 'Spend at least (৳)'}</span>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={form.threshold}
+            onChange={(e) => set('threshold', e.target.value)}
+            required={form.type !== 'other'}
+          />
         </label>
         {form.type === 'flat_discount' ? (
           <label className="field">
@@ -214,8 +223,8 @@ export default function Campaigns() {
                 </div>
                 <div className="campaign-facts">
                   <span>{TYPE_LABELS[c.type] || c.type}</span>
-                  <span>{BASIS_LABELS[c.basis] || c.basis}</span>
-                  <span>Spend {formatMoney(c.threshold)}</span>
+                  {c.threshold != null && <span>{BASIS_LABELS[c.basis] || c.basis}</span>}
+                  {c.threshold != null && <span>Spend {formatMoney(c.threshold)}</span>}
                   {c.type === 'flat_discount' && <span>{formatMoney(c.discount_amount)} off</span>}
                 </div>
                 {c.preview_bn && <p className="bn preview-text">“{c.preview_bn}”</p>}

@@ -164,7 +164,7 @@ async def get_campaigns(call: Call = Depends(current_call), session: AsyncSessio
         await session.commit()
         return {
             "result": "OK",
-            "campaigns": [{"name": c.name, "type": c.type, "basis": c.basis, "threshold": float(c.threshold),
+            "campaigns": [{"name": c.name, "type": c.type, "basis": c.basis, "threshold": float(c.threshold) if c.threshold is not None else None,
                            "discount_amount": float(c.discount_amount) if c.discount_amount else None,
                            "reward_bn": c.reward_text_bn, "ends_on": c.ends_on.isoformat()} for c in active],
             "note": "Spending is not known: say the offer and its condition only, never how close they are.",

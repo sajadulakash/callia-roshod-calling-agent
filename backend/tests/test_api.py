@@ -383,3 +383,16 @@ async def test_credit_list_template_is_in_the_upload_format(api):
     assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
     parsed = credit_lists.parse("credit-list-template.xlsx", r.content)
     assert len(parsed.rows) == 2 and parsed.rows[1].buyer_type == "regular"
+
+
+async def test_other_campaign_with_free_text_and_optional_spend(api):
+    await login(api)
+    base = {"branch_id": "HAMIM", "basis": "cumulative", "reward_text_bn": "১টা কিনলে ১টা ফ্রি",
+            "starts_on": "2026-01-01", "ends_on": "2030-12-31"}
+    open_ = await api.post("/api/campaigns", json={**base, "name": "BOGO", "type": "other"})
+    assert open_.status_code == 200, open_.text
+    assert open_.json()["type"] == "other" and open_.json()["threshold"] is None
+    with_spend = await api.post("/api/campaigns", json={**base, "name": "Gift", "type": "other", "threshold": 500})
+    assert with_spend.json()["threshold"] == 500
+    lottery = await api.post("/api/campaigns", json={**base, "name": "L", "type": "lottery"})
+    assert lottery.status_code == 400 and lottery.json()["code"] == "SPEND_REQUIRED"

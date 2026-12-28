@@ -78,7 +78,7 @@ class Campaign(Base):
     branch_id: Mapped[str] = mapped_column(Text)
     type: Mapped[str] = mapped_column(Text)
     basis: Mapped[str] = mapped_column(Text)
-    threshold: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    threshold: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))  # optional for type 'other'
     discount_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     reward_text_bn: Mapped[str] = mapped_column(Text)
     starts_on: Mapped[date] = mapped_column(Date)

@@ -70,7 +70,7 @@ def campaign_payload(r: camp.CampaignResult) -> dict:
         "result": r.result,
         "type": c.type,
         "basis": c.basis,
-        "threshold": num(c.threshold),
+        "threshold": num(c.threshold) if c.threshold is not None else None,
         "gap": num(r.gap) if c.basis == "cumulative" else None,
         "ends_on": c.ends_on.isoformat(),
         "sentence_bn": sentence,

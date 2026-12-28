@@ -46,9 +46,9 @@ class CallbackPatch(BaseModel):
 class CampaignIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     branch_id: str
-    type: Literal["lottery", "flat_discount"]
+    type: Literal["lottery", "flat_discount", "other"]
     basis: Literal["per_purchase", "cumulative"]
-    threshold: Decimal = Field(gt=0)
+    threshold: Decimal | None = Field(default=None, gt=0)  # optional only for "other"
     discount_amount: Decimal | None = None
     reward_text_bn: str = Field(min_length=1, max_length=500)
     starts_on: date
@@ -57,7 +57,7 @@ class CampaignIn(BaseModel):
 
 class CampaignPatch(BaseModel):
     name: str | None = None
-    type: Literal["lottery", "flat_discount"] | None = None
+    type: Literal["lottery", "flat_discount", "other"] | None = None
     basis: Literal["per_purchase", "cumulative"] | None = None
     threshold: Decimal | None = Field(default=None, gt=0)
     discount_amount: Decimal | None = None
@@ -67,9 +67,9 @@ class CampaignPatch(BaseModel):
 
 
 class PreviewIn(BaseModel):
-    type: Literal["lottery", "flat_discount"]
+    type: Literal["lottery", "flat_discount", "other"]
     basis: Literal["per_purchase", "cumulative"]
-    threshold: Decimal = Field(gt=0)
+    threshold: Decimal | None = Field(default=None, gt=0)
     discount_amount: Decimal | None = None
     reward_text_bn: str = ""
 

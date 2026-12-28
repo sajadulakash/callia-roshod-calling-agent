@@ -269,3 +269,15 @@ def test_calling_days_skip_closed_weekdays():
     assert app_settings.validate("calling_days", [3, 1, 1]) == [1, 3]
     with pytest.raises(ValueError):
         app_settings.validate("calling_days", [])
+
+
+def test_other_campaign_without_spend_is_open_to_everyone():
+    from datetime import date
+    from decimal import Decimal
+    from app.models import Campaign
+    from app.services import campaigns as camp
+    c = Campaign(id=9, name="BOGO", branch_id="B", type="other", basis="cumulative", threshold=None,
+                 reward_text_bn="১টা কিনলে ১টা ফ্রি", starts_on=date(2026, 1, 1), ends_on=date(2030, 1, 1))
+    [r] = camp.evaluate_all([c], [], Decimal(100))
+    assert r.result == camp.OPEN and camp.choose_pitch(True, [r]) == camp.CREDIT_REMINDER
+    assert camp.progress_sentence_bn(c.basis, r.spent_inside, r.gap) is None
