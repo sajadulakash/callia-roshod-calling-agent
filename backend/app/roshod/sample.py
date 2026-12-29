@@ -119,7 +119,8 @@ class SampleRoshodSource:
         self._check()
         return list(BRANCHES)
 
-    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50) -> Page[Employee]:
+    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50, spent_pct=None) -> Page[Employee]:
+        # spent_pct is ignored for the sample data.
         self._check()
         rows = [e for e in self._employees.values() if not branch_id or e.branch_id == branch_id]
         if search:

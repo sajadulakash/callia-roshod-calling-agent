@@ -436,3 +436,4 @@ td.row-actions.stack > * + * { margin-top: 0.35rem; }
 /* Dialogs opened from a table cell must not inherit its nowrap / right alignment. */
 .modal { text-align: left; white-space: normal; }
 .modal .alert { overflow-wrap: anywhere; }
+.toolbar input.input-pct { width: 96px; }

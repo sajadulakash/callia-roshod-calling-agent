@@ -72,6 +72,10 @@ export default function Employees() {
   const { isAdmin } = useAuth();
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 350);
+  const [spentFrom, setSpentFrom] = useState('');
+  const [spentTo, setSpentTo] = useState('');
+  const sFrom = useDebounced(spentFrom, 350);
+  const sTo = useDebounced(spentTo, 350);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(() => new Set());
   const [bulk, setBulk] = useState(null); // true = on, false = off
@@ -80,11 +84,11 @@ export default function Employees() {
   useEffect(() => {
     setPage(1);
     setSelected(new Set());
-  }, [branchId, q]);
+  }, [branchId, q, sFrom, sTo]);
 
   const { data, error, loading, reload } = useApi(
     '/employees',
-    { branch_id: branchId, search: q, page, page_size: PAGE_SIZE },
+    { branch_id: branchId, search: q, spent_from: sFrom, spent_to: sTo, page, page_size: PAGE_SIZE },
     { deps: [live.ticks.calls] },
   );
 
@@ -111,6 +115,16 @@ export default function Employees() {
       <div className="toolbar">
         <BranchSelect />
         <SearchBox value={search} onChange={setSearch} placeholder="Search by name, ID or phone…" />
+        <label className="field field-inline">
+          <span>Spent % from</span>
+          <input type="number" className="input-pct" min="0" step="1" value={spentFrom}
+            onChange={(e) => setSpentFrom(e.target.value)} placeholder="0" />
+        </label>
+        <label className="field field-inline">
+          <span>to</span>
+          <input type="number" className="input-pct" min="0" step="1" value={spentTo}
+            onChange={(e) => setSpentTo(e.target.value)} placeholder="100" />
+        </label>
       </div>
 
       {selected.size > 0 && (

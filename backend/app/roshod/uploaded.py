@@ -45,10 +45,18 @@ class UploadedEmployees:
     async def list_branches(self) -> list[Branch]:
         return []
 
-    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50) -> Page[Employee]:
+    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50, spent_pct=None) -> Page[Employee]:
         where = self._current()
         if branch_id:
             where.append(CreditEmployee.branch_id == branch_id)
+        lo, hi = spent_pct or (None, None)
+        if lo is not None or hi is not None:
+            pct = CreditEmployee.spent_amount * 100 / CreditEmployee.credit_balance
+            where += [CreditEmployee.spent_amount.is_not(None), CreditEmployee.credit_balance > 0]
+            if lo is not None:
+                where.append(pct >= lo)
+            if hi is not None:
+                where.append(pct <= hi)
         if search:
             s = f"%{search.strip()}%"
             where.append(or_(CreditEmployee.name.ilike(s), CreditEmployee.customer_id.ilike(s),

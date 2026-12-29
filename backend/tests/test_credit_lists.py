@@ -337,3 +337,20 @@ async def test_upload_fills_new_rows_from_the_pos_straight_away(sm, phone):
     finally:
         st.admin_email, st.admin_password = old
         set_source(None)
+
+
+async def test_filter_by_share_of_this_months_credit_spent(sm):
+    async with sm() as s:
+        await cl.save(s, parsed(), "x.csv", BRANCHES, "merge", None)
+        # Kamal: 3182.22 credit, 65% spent. Samira: 8575.68 credit, 10% spent. The third: spending unknown.
+        await s.execute(update(CreditEmployee).where(CreditEmployee.customer_id == "900001")
+                        .values(spent_amount=Decimal("2068.44")))
+        await s.execute(update(CreditEmployee).where(CreditEmployee.customer_id == "TST00002")
+                        .values(spent_amount=Decimal("857.57")))
+        await s.commit()
+    src = UploadedEmployees()
+    names = lambda page: {e.name for e in page.items}
+    assert names(await src.list_employees(spent_pct=(60, 70))) == {"Md. Kamal Hossain"}
+    assert (await src.list_employees(spent_pct=(None, 20))).total == 1
+    assert (await src.list_employees(spent_pct=(0, None))).total == 2  # unknown spending is left out
+    assert (await src.list_employees("SHOP4", spent_pct=(80, 100))).total == 0

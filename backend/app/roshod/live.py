@@ -91,7 +91,8 @@ class LiveRoshodSource:
     async def list_branches(self) -> list[Branch]:
         return [Branch(str(r["id"]), r["name"], r["company"]) for r in await self._rows("list_branches")]
 
-    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50) -> Page[Employee]:
+    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50, spent_pct=None) -> Page[Employee]:
+        # spent_pct is not supported by the live Roshod queries (that source is not used for Roshod).
         rows = await self._rows(
             "list_employees", branch_id=branch_id, search=search, limit=page_size, offset=(page - 1) * page_size
         )

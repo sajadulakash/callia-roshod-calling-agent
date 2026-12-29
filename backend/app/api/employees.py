@@ -71,10 +71,13 @@ async def _row(session: AsyncSession, e: Employee, names: dict[str, str], s) -> 
 
 @router.get("/employees")
 async def list_employees(branch_id: str | None = None, search: str | None = None, page: int = 1,
-                         page_size: int = 50, session: AsyncSession = Depends(get_session)):
+                         page_size: int = 50, spent_from: float | None = None, spent_to: float | None = None,
+                         session: AsyncSession = Depends(get_session)):
     page, page_size = page_args(page, page_size)
+    spent_pct = (spent_from, spent_to) if spent_from is not None or spent_to is not None else None
     try:
-        result = await get_source().list_employees(branch_id or None, search or None, page, page_size)
+        result = await get_source().list_employees(branch_id or None, search or None, page, page_size,
+                                                   spent_pct=spent_pct)
     except RoshodUnavailable:
         raise unavailable()
     s = await app_settings.load(session)

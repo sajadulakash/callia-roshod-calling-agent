@@ -43,14 +43,14 @@ class CompositeSource:
     async def list_branches(self) -> list[Branch]:
         return await self.prices.list_branches()
 
-    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50) -> Page[Employee]:
+    async def list_employees(self, branch_id=None, search=None, page=1, page_size=50, spent_pct=None) -> Page[Employee]:
         if branch_id and self.branch_map:
             # Ask the people source with its own branch id.
             back = {v: k for k, v in self.branch_map.items()}
             if branch_id not in back:
                 return Page([], 0, page, page_size)
             branch_id = back[branch_id]
-        result = await self.people.list_employees(branch_id, search, page, page_size)
+        result = await self.people.list_employees(branch_id, search, page, page_size, spent_pct=spent_pct)
         result.items = [self._employee(e) for e in result.items]
         return result
 
