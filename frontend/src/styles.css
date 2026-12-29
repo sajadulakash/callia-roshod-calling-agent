@@ -433,3 +433,6 @@ td.row-actions.stack > * + * { margin-top: 0.35rem; }
 .btn.disabled { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
 .btn-excel { background: #217346; color: #fff; border-color: #217346; }
 .btn-excel:hover:not(.disabled) { background: #185c37; border-color: #185c37; }
+/* Dialogs opened from a table cell must not inherit its nowrap / right alignment. */
+.modal { text-align: left; white-space: normal; }
+.modal .alert { overflow-wrap: anywhere; }
