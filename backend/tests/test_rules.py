@@ -281,3 +281,13 @@ def test_other_campaign_without_spend_is_open_to_everyone():
     [r] = camp.evaluate_all([c], [], Decimal(100))
     assert r.result == camp.OPEN and camp.choose_pitch(True, [r]) == camp.CREDIT_REMINDER
     assert camp.progress_sentence_bn(c.basis, r.spent_inside, r.gap) is None
+
+
+def test_roshod_is_pronounced_roshod_short():
+    from app.voice import agent_config
+    rule = agent_config.PRONUNCIATION_RULES[0]
+    assert (rule["string_to_replace"], rule["alias"], rule["word_boundaries"]) == ("রোশদ", "রশদ", False)
+    loc = {"pronunciation_dictionary_id": "pd1", "version_id": "v1"}
+    tts = agent_config.conversation_config("https://x", "s", pronunciation=loc)["tts"]
+    assert tts["pronunciation_dictionary_locators"] == [loc]
+    assert "pronunciation_dictionary_locators" not in agent_config.conversation_config("https://x", "s")["tts"]

@@ -517,7 +517,7 @@ def test_prompt_asks_only_never_buyers_about_roshod():
     from app.services.pitch import GUIDE
     from app.voice import prompt
     intro = prompt.SYSTEM_PROMPT.split("# ROSHOD INTRO")[1].split("# WHY COME")[0]
-    assert "আপনি কি রোশদ সম্পর্কে জানেন?" in intro
+    assert "আপনি কি রশদ সম্পর্কে জানেন?" in intro
     assert "Everyone else (regular, infrequent, or type unknown): do NOT ask" in intro
     assert "ROSHOD INTRO" in GUIDE[camp.NEVER_SPENT]
 

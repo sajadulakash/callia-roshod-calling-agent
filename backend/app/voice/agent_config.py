@@ -15,6 +15,12 @@ LLM = "claude-opus-5-5"  # default; AGENT_LLM in .env or setup_agent --llm switc
 LLMS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")  # offered by ElevenLabs
 VOICE_ID = "cgSgspJ2msm6clMCkdW9"  # Jessica. Planned: Israt bAflOx3qWJ0dSskWpOUH once added to My Voices
 TTS_MODEL = "eleven_v4_turbo"
+# The voice reads "রোশদ" as a clipped "Rosh-d". Say it as "রশদ" everywhere (also inside রোশদে, রোশদের),
+# while transcripts and summaries keep the normal spelling.
+PRONUNCIATION_DICT_NAME = "Callia Roshod pronunciation"
+PRONUNCIATION_RULES = [
+    {"type": "alias", "string_to_replace": "রোশদ", "alias": "রশদ", "word_boundaries": False},
+]
 SPEECH_SPEED = 0.95
 # Shortened from the old "জি ভাই..." because this version also calls women.
 # Callia says a short check line itself before a lookup (prompt CHECKING). Only a reply that is
@@ -172,9 +178,14 @@ def server_tools(base_url: str, secret_id: str) -> list[dict]:
     ]
 
 
-def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 300, llm: str = LLM) -> dict:
+def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 300, llm: str = LLM,
+                        pronunciation: dict | None = None) -> dict:
+    """pronunciation: {"pronunciation_dictionary_id", "version_id"} of the PRONUNCIATION_RULES dictionary."""
     if llm not in LLMS:
         raise ValueError(f"Unknown LLM {llm!r}; choose one of {', '.join(LLMS)}")
+    tts = {"model_id": TTS_MODEL, "voice_id": VOICE_ID, "speed": SPEECH_SPEED}
+    if pronunciation:
+        tts["pronunciation_dictionary_locators"] = [pronunciation]
     return {
         "agent": {
             "language": LANGUAGE,
@@ -200,8 +211,8 @@ def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 3
                 "tools": [END_CALL_TOOL, *server_tools(base_url, secret_id)],
             },
         },
-        "tts": {"model_id": TTS_MODEL, "voice_id": VOICE_ID, "speed": SPEECH_SPEED},
-        "asr": {"keywords": ["রোশদ", "ক্যালিয়া", "ক্রেডিট"]},
+        "tts": tts,
+        "asr": {"keywords": ["রোশদ", "রশদ", "ক্যালিয়া", "ক্রেডিট"]},
         "turn": {
             "turn_eagerness": "normal",
             "turn_timeout": 4.0,

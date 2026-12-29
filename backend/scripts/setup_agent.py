@@ -30,6 +30,18 @@ def set_env(key: str, value: str) -> None:
     ENV_FILE.chmod(0o600)
 
 
+def pronunciation_locator(client) -> dict:
+    """Create or update the pronunciation dictionary and return its latest version locator."""
+    pd = client.pronunciation_dictionaries
+    found = [d for d in (pd.list(page_size=100).pronunciation_dictionaries or [])
+             if d.name == agent_config.PRONUNCIATION_DICT_NAME]
+    if found:
+        res = pd.rules.set(found[0].id, rules=agent_config.PRONUNCIATION_RULES)
+    else:
+        res = pd.create_from_rules(name=agent_config.PRONUNCIATION_DICT_NAME, rules=agent_config.PRONUNCIATION_RULES)
+    return {"pronunciation_dictionary_id": res.id, "version_id": res.version_id}
+
+
 def check(settings) -> None:
     if settings.elevenlabs_agent_id in OLD_AGENT_IDS:
         raise SystemExit("ELEVENLABS_AGENT_ID is the OLD shopkeeper agent. Clear it; this script makes a new one.")
@@ -98,8 +110,17 @@ def main() -> None:
         webhook_id = None
         print("WARNING: no post-call webhook (API key lacks webhook permission). Results arrive by backup fetch.")
 
+    # 3. Pronunciation dictionary ("রোশদ" said as "রশদ"); rules are replaced on every run.
+    try:
+        pronunciation = pronunciation_locator(client)
+    except ApiError as exc:
+        if exc.status_code not in (401, 403):
+            raise
+        pronunciation = None
+        print("WARNING: no pronunciation rule (API key lacks pronunciation dictionary permission).")
+
     conversation_config = ConversationalConfig.model_validate(
-        agent_config.conversation_config(settings.public_base_url, secret_id, llm=llm)
+        agent_config.conversation_config(settings.public_base_url, secret_id, llm=llm, pronunciation=pronunciation)
     )
     platform = AgentPlatformSettingsRequestModel.model_validate(agent_config.platform_settings(webhook_id))
 
@@ -114,7 +135,7 @@ def main() -> None:
         set_env("ELEVENLABS_AGENT_ID", created.agent_id)
         print("Created the Roshod agent; its ID is saved in .env.")
 
-    # 3. Read it back: end_call must be there, or Callia can never hang up.
+    # 4. Read it back: end_call must be there, or Callia can never hang up.
     agent_id = settings.elevenlabs_agent_id or created.agent_id
     live = client.conversational_ai.agents.get(agent_id)
     names = [t.name for t in (live.conversation_config.agent.prompt.tools or [])]

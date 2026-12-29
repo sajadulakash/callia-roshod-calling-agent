@@ -266,7 +266,7 @@ class Engine:
                     self._branch_cache[b.id] = b.name
             except RoshodUnavailable:
                 pass
-        return self._branch_cache.get(branch_id, "রোশদ")
+        return self._branch_cache.get(branch_id, "রশদ")
 
     # ---------- start-up recovery ----------
     async def recover(self) -> int:
