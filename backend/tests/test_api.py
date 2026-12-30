@@ -446,20 +446,20 @@ async def test_review_a_call_and_export_the_feedback(api, sm):
     assert listed["total"] == 1 and listed["items"][0]["recording"]["status"] == "pending"
     assert (await api.get(f"/api/records/{call.id}/audio")).status_code == 404
 
-    body = {"rating": "needs_fix", "tags": ["rude"], "notes": "Too pushy",
+    body = {"notes": "Too pushy",
             "line_flags": [{"line": 0, "note": "রূঢ় শোনায়; বলবে: জি, বলুন।"}]}
     r = await api.put(f"/api/records/{call.id}/review", json=body)
     assert r.status_code == 200, r.text
-    assert r.json()["rating"] == "needs_fix" and r.json()["line_flags"][0]["line"] == 0
+    assert r.json()["notes"] == "Too pushy" and r.json()["line_flags"][0]["line"] == 0
     bad = await api.put(f"/api/records/{call.id}/review", json={"line_flags": [{"line": 9}]})
     assert bad.status_code == 400 and bad.json()["code"] == "BAD_LINE"
-    assert (await api.get("/api/records", params={"review": "needs_fix"})).json()["total"] == 1
+    assert (await api.get("/api/records", params={"review": "reviewed"})).json()["total"] == 1
     assert (await api.get("/api/records", params={"review": "unreviewed"})).json()["total"] == 0
 
     x = await api.get("/api/records/export")
     wb = load_workbook(BytesIO(x.content))
-    assert wb["Reviews"].max_row == 2 and wb["Reviews"]["F2"].value == "Needs fixing"
-    assert wb["Flagged lines"]["E2"].value == "একটু থামুন, আমাকে বলতে দিন।"
+    assert wb["Reviews"].max_row == 2 and wb["Reviews"]["F2"].value == "Too pushy"
+    assert wb["Flagged lines"]["D2"].value == "একটু থামুন, আমাকে বলতে দিন।"
 
     assert (await api.delete(f"/api/records/{call.id}/review")).status_code == 200
     assert (await api.get(f"/api/records/{call.id}")).json()["review"] is None

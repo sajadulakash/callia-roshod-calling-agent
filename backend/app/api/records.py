@@ -148,10 +148,9 @@ async def export_reviews(
     wb = Workbook()
     calls_ws = wb.active
     calls_ws.title = "Reviews"
-    calls_ws.append(["Date", "Time", "Employee", "Branch", "Outcome", "Rating", "Tags", "Notes",
-                     "Flagged lines", "Summary", "Call ID"])
+    calls_ws.append(["Date", "Time", "Employee", "Branch", "Outcome", "Feedback", "Flagged lines", "Summary", "Call ID"])
     lines_ws = wb.create_sheet("Flagged lines")
-    lines_ws.append(["Date", "Employee", "Rating", "Line", "Callia said", "Feedback", "Call ID"])
+    lines_ws.append(["Date", "Employee", "Line", "Callia said", "Feedback", "Call ID"])
     for ws in (calls_ws, lines_ws):
         for cell in ws[1]:
             cell.font = Font(bold=True)
@@ -159,22 +158,20 @@ async def export_reviews(
 
     for call, _rec, rev in rows:
         when = (call.dialled_at or call.queued_at).astimezone(DHAKA)
-        rating = RATING_LABELS.get(rev.rating, "") if rev else ""
         flags = (rev.line_flags or []) if rev else []
         calls_ws.append([
             when.date(), when.strftime("%H:%M"), call.employee_name, names.get(call.branch_id, call.branch_id),
-            OUTCOME_LABELS.get(call.outcome, call.outcome or ""), rating,
-            ", ".join(TAG_LABELS.get(t, t) for t in (rev.tags or [])) if rev else "",
+            OUTCOME_LABELS.get(call.outcome, call.outcome or ""),
             (rev.notes or "") if rev else "", len(flags), call.summary_bn or "", str(call.id),
         ])
         transcript = call.transcript or []
         for f in flags:
             i = f.get("line")
             said = transcript[i].get("message", "") if isinstance(i, int) and 0 <= i < len(transcript) else ""
-            lines_ws.append([when.date(), call.employee_name, rating, (i or 0) + 1, said, f.get("note", ""), str(call.id)])
+            lines_ws.append([when.date(), call.employee_name, (i or 0) + 1, said, f.get("note", ""), str(call.id)])
 
-    for ws, widths in ((calls_ws, (12, 7, 22, 26, 16, 13, 30, 50, 8, 70, 38)),
-                       (lines_ws, (12, 22, 13, 6, 70, 50, 38))):
+    for ws, widths in ((calls_ws, (12, 7, 22, 26, 16, 60, 8, 70, 38)),
+                       (lines_ws, (12, 22, 6, 70, 50, 38))):
         for i, w in enumerate(widths):
             ws.column_dimensions[chr(65 + i)].width = w
         for row in ws.iter_rows(min_row=2):

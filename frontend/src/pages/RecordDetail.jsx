@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 import { useApi } from '../hooks/useApi.js';
 import { useApp } from '../context/AppContext.jsx';
 import { ActionError, DataState, Empty, OutcomeBadge, PageHeader } from '../components/common.jsx';
-import { RATING_LABELS, REVIEW_TAG_LABELS, formatDateTime, formatDuration } from '../lib/format.js';
+import { formatDateTime, formatDuration } from '../lib/format.js';
 
 const EMPTY = { rating: null, tags: [], notes: '', flags: {} };
 
@@ -31,7 +31,6 @@ export default function RecordDetail() {
   }, [data]);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
-  const toggleTag = (t) => set({ tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : [...form.tags, t] });
   const toggleFlag = (i) => {
     const flags = { ...form.flags };
     if (i in flags) delete flags[i];
@@ -50,8 +49,6 @@ export default function RecordDetail() {
     setSaveError(null);
     try {
       await api.put(`/records/${encodeURIComponent(id)}/review`, {
-        rating: form.rating,
-        tags: form.tags,
         notes: form.notes,
         line_flags: Object.entries(form.flags).map(([line, note]) => ({ line: Number(line), note })),
       });
@@ -150,42 +147,10 @@ export default function RecordDetail() {
                 )}
               </section>
               <section className="card review-panel">
-                <h2>Feedback</h2>
-                <div className="field">
-                  <span>Rating</span>
-                  <div className="segmented">
-                    {Object.entries(RATING_LABELS).map(([k, v]) => (
-                      <button
-                        type="button"
-                        key={k}
-                        className={`seg seg-${k}${form.rating === k ? ' on' : ''}`}
-                        aria-pressed={form.rating === k}
-                        onClick={() => set({ rating: form.rating === k ? null : k })}
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="field">
-                  <span>Issues</span>
-                  <div className="chips">
-                    {Object.entries(REVIEW_TAG_LABELS).map(([k, v]) => (
-                      <button
-                        type="button"
-                        key={k}
-                        className={`chip${form.tags.includes(k) ? ' on' : ''}`}
-                        aria-pressed={form.tags.includes(k)}
-                        onClick={() => toggleTag(k)}
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <h2>Review</h2>
                 <label className="field">
-                  <span>Notes</span>
-                  <textarea className="bn" rows={5} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+                  <span>Feedback</span>
+                  <textarea className="bn" rows={8} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
                 </label>
                 <p className="muted small">{Object.keys(form.flags).length} line(s) flagged</p>
                 <ActionError error={saveError} onClose={() => setSaveError(null)} />

@@ -3,16 +3,13 @@ import { Link } from 'react-router-dom';
 import { useApi, useDebounced } from '../hooks/useApi.js';
 import { useApp } from '../context/AppContext.jsx';
 import { Badge, BranchSelect, DataState, OutcomeBadge, PageHeader, Pagination, SearchBox } from '../components/common.jsx';
-import { RATING_LABELS, RATING_TONES, REVIEW_TAG_LABELS, formatDateTime, formatDuration, todayDhaka } from '../lib/format.js';
+import { formatDateTime, formatDuration, todayDhaka } from '../lib/format.js';
 
 const PAGE_SIZE = 25;
 const REVIEW_FILTERS = [
   ['', 'All'],
   ['unreviewed', 'Not reviewed'],
   ['reviewed', 'Reviewed'],
-  ['good', 'Good'],
-  ['needs_fix', 'Needs fixing'],
-  ['bad', 'Bad'],
 ];
 const AUDIO_LABELS = { saved: 'Recorded', pending: 'Processing', missing: 'No audio' };
 const AUDIO_TONES = { saved: 'good', pending: 'neutral', missing: 'neutral' };
@@ -44,7 +41,7 @@ export default function Records() {
       <PageHeader title="Records" />
       <div className="toolbar">
         <BranchSelect />
-        <SearchBox value={search} onChange={setSearch} placeholder="Search name, ID or notes…" />
+        <SearchBox value={search} onChange={setSearch} placeholder="Search name or ID…" />
         <label className="field field-inline">
           <span>Review</span>
           <select value={review} onChange={(e) => setReview(e.target.value)}>
@@ -88,7 +85,7 @@ export default function Records() {
                     <th>Outcome</th>
                     <th>Audio</th>
                     <th>Review</th>
-                    <th>Summary</th>
+                    <th>Feedback</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -111,31 +108,18 @@ export default function Records() {
                         </Badge>
                       </td>
                       <td>
-                        {c.review?.rating ? (
-                          <Badge tone={RATING_TONES[c.review.rating]}>{RATING_LABELS[c.review.rating]}</Badge>
-                        ) : c.review ? (
-                          <Badge>Reviewed</Badge>
+                        {c.review ? (
+                          <Badge tone="good">Reviewed</Badge>
                         ) : (
                           <Link className="btn btn-small" to={`/records/${c.id}`}>
                             Review
                           </Link>
                         )}
-                        {c.review && (c.review.tags?.length > 0 || c.review.line_flags?.length > 0) && (
-                          <div className="muted small">
-                            {[
-                              ...c.review.tags.map((t) => REVIEW_TAG_LABELS[t] || t),
-                              c.review.line_flags.length ? `${c.review.line_flags.length} flagged` : null,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </div>
+                        {c.review?.line_flags?.length > 0 && (
+                          <div className="muted small">{c.review.line_flags.length} flagged</div>
                         )}
                       </td>
-                      <td className="bn summary-cell">
-                        <Link to={`/records/${c.id}`} className="plain-link">
-                          {c.summary_bn || <span className="muted">Open</span>}
-                        </Link>
-                      </td>
+                      <td className="bn summary-cell">{c.review?.notes || ''}</td>
                     </tr>
                   ))}
                 </tbody>
