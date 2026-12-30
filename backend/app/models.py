@@ -22,7 +22,7 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -133,6 +133,38 @@ class Call(Base):
     summary_bn: Mapped[str | None] = mapped_column(Text)
     credits_used: Mapped[int | None] = mapped_column(Integer)
 
+
+
+class CallRecording(Base):
+    """The call's audio, saved under RECORDINGS_DIR. pending = not ready yet; missing = never recorded."""
+
+    __tablename__ = "call_recordings"
+
+    call_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("calls.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(Text)
+    file_path: Mapped[str | None] = mapped_column(Text)
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    content_type: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(SmallInteger, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+REVIEW_RATINGS = ("good", "needs_fix", "bad")
+REVIEW_TAGS = ("rude", "repeated", "wrong_price", "misunderstood", "no_campaign", "too_long", "too_fast", "other")
+
+
+class CallReview(Base):
+    """An admin's feedback on one call: rating, tags, notes and flagged Callia lines."""
+
+    __tablename__ = "call_reviews"
+
+    call_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("calls.id", ondelete="CASCADE"), primary_key=True)
+    rating: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    notes: Mapped[str | None] = mapped_column(Text)
+    line_flags: Mapped[Any] = mapped_column(JSONB, default=list)
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("staff_users.id"))
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 class Setting(Base):
     __tablename__ = "settings"

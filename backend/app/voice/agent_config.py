@@ -239,7 +239,7 @@ def platform_settings(post_call_webhook_id: str | None) -> dict:
     settings: dict[str, Any] = {
         "data_collection": prompt.DATA_COLLECTION,
         # No recordings until the recording question is answered.
-        "privacy": {"record_voice": False},
+        "privacy": {"record_voice": True},  # audio for the Records page
         "summary_language": "bn",
     }
     if post_call_webhook_id:

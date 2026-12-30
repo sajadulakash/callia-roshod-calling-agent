@@ -49,6 +49,7 @@ class Telephony(Protocol):
     async def get_status(self, call_sid: str) -> Status | None: ...
     async def hangup(self, call_sid: str) -> None: ...
     async def get_conversation(self, conversation_id: str) -> dict | None: ...
+    async def get_audio(self, conversation_id: str) -> tuple[bytes, str] | None: ...
 
 
 # How long a call may ring before it is given up. Kept short: when someone rejects a call,
@@ -75,7 +76,7 @@ class ElevenLabsTelephony:
                 "dynamic_variables": dynamic_variables,
                 "conversation_config_override": {"conversation": {"max_duration_seconds": max_call_seconds}},
             },
-            "call_recording_enabled": False,
+            "call_recording_enabled": True,
             "telephony_call_config": {"ringing_timeout_secs": RING_SECONDS, "twilio_call_recording_enabled": False},
         }
         try:
@@ -128,6 +129,19 @@ class ElevenLabsTelephony:
                 ELEVENLABS_CONVERSATION.format(id=conversation_id), headers={"xi-api-key": self.s.elevenlabs_api_key}
             )
         return r.json() if r.status_code == 200 else None
+
+    async def get_audio(self, conversation_id: str) -> tuple[bytes, str] | None:
+        """The call's audio (both sides), or None while ElevenLabs has none for it."""
+        async with httpx.AsyncClient(timeout=60) as client:
+            r = await client.get(
+                ELEVENLABS_CONVERSATION.format(id=conversation_id) + "/audio",
+                headers={"xi-api-key": self.s.elevenlabs_api_key},
+            )
+        if r.status_code == 200 and r.content:
+            return r.content, r.headers.get("content-type", "audio/mpeg").split(";")[0]
+        if r.status_code in (404, 422):
+            return None
+        raise RuntimeError(f"ElevenLabs audio HTTP {r.status_code}")
 
 
 @dataclass
@@ -205,6 +219,9 @@ class SimulatedTelephony:
                     },
                 }
         return None
+
+    async def get_audio(self, conversation_id: str) -> tuple[bytes, str] | None:
+        return None  # simulated calls have no sound
 
 
 _telephony: Telephony | None = None

@@ -12,6 +12,7 @@ const NAV = [
   { to: '/employees', label: 'Employees' },
   { to: '/credit-lists', label: 'Credit lists' },
   { to: '/calls', label: 'Call history' },
+  { to: '/records', label: 'Records' },
   { to: '/prices', label: 'Price lists' },
   { to: '/campaigns', label: 'Campaigns' },
 ];

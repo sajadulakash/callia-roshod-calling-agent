@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from .agent_tools.router import router as tools_router
-from .api import auth, calls, credit_lists, employees, misc
+from .api import auth, calls, credit_lists, employees, misc, records
 from .api.live import hub
 from .api.live import router as live_router
 from .api.misc import worker_ok
@@ -83,7 +83,7 @@ async def health():
     return JSONResponse(out, status_code=status)
 
 
-for r in (auth.router, calls.router, credit_lists.router, employees.router, misc.router, live_router, tools_router, webhook_router):
+for r in (auth.router, calls.router, records.router, credit_lists.router, employees.router, misc.router, live_router, tools_router, webhook_router):
     app.include_router(r)
 
 

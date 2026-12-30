@@ -216,9 +216,9 @@ def test_no_credit_or_prices_in_prompt_or_first_message():
     assert "আমি ফোনে অর্ডার নিতে পারি না" in prompt.SYSTEM_PROMPT
 
 
-def test_no_recording_and_per_agent_webhook():
+def test_calls_are_recorded_for_review_and_per_agent_webhook():
     platform = agent_config.platform_settings("hook_1")
-    assert platform["privacy"]["record_voice"] is False
+    assert platform["privacy"]["record_voice"] is True
     assert platform["workspace_overrides"]["webhooks"]["post_call_webhook_id"] == "hook_1"
 
 

@@ -437,3 +437,33 @@ td.row-actions.stack > * + * { margin-top: 0.35rem; }
 .modal { text-align: left; white-space: normal; }
 .modal .alert { overflow-wrap: anywhere; }
 .toolbar input.input-pct { width: 96px; }
+
+/* Records */
+.record-player { padding: 0.75rem 1rem; }
+.record-player audio { width: 100%; display: block; }
+.review-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1rem; align-items: start; }
+.review-panel { position: sticky; top: 1rem; display: grid; gap: 0.9rem; }
+.review-panel h2 { margin-bottom: 0; }
+.review-panel textarea { width: 100%; resize: vertical; }
+@media (max-width: 960px) { .review-layout { grid-template-columns: 1fr; } .review-panel { position: static; } }
+.turn-who { display: flex; align-items: center; gap: 0.5rem; }
+.turn-who .link-btn { padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; font-weight: 400; }
+.turn-who .link-btn:hover { color: var(--primary); text-decoration: underline; }
+.flag-btn { margin-left: auto; padding: 0.05rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  color: var(--muted); font-size: 0.75rem; cursor: pointer; }
+.flag-btn:hover { border-color: var(--bad); color: var(--bad); }
+.flag-btn.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+.turn-flagged { outline: 2px solid var(--bad); outline-offset: 1px; }
+.flag-note { width: 100%; margin-top: 0.4rem; resize: vertical; font-size: 0.9rem; }
+.segmented { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg { flex: 1; padding: 0.45rem 0.5rem; border: 0; border-right: 1px solid var(--line); background: var(--surface); cursor: pointer; font: inherit; font-size: 0.9rem; }
+.seg:last-child { border-right: 0; }
+.seg:hover { background: #f1f4f2; }
+.seg-good.on { background: var(--good); color: #fff; }
+.seg-needs_fix.on { background: var(--warn); color: #fff; }
+.seg-bad.on { background: var(--bad); color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { padding: 0.25rem 0.65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; font: inherit; font-size: 0.85rem; }
+.chip:hover { background: #f1f4f2; }
+.chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
+.review-panel .field, .review-panel .form-actions { margin: 0; }

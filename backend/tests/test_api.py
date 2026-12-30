@@ -397,3 +397,69 @@ async def test_other_campaign_with_free_text_and_optional_spend(api):
     assert with_spend.json()["threshold"] == 500
     lottery = await api.post("/api/campaigns", json={**base, "name": "L", "type": "lottery"})
     assert lottery.status_code == 400 and lottery.json()["code"] == "SPEND_REQUIRED"
+
+
+# ---------- records ----------
+async def answered_call(sm, employee_id="E2") -> Call:
+    from datetime import timedelta
+    async with sm() as s:
+        call = Call(employee_id=employee_id, employee_name="Rahim", branch_id="HAMIM", source="call_now", priority=0,
+                    status="completed", conversation_id=f"conv-rec-{employee_id}", call_sid=f"CA-rec-{employee_id}",
+                    dialled_at=now_utc(), answered_at=now_utc(), ended_at=now_utc() - timedelta(minutes=1),
+                    transcript=[{"role": "agent", "message": "একটু থামুন, আমাকে বলতে দিন।", "time_in_call_secs": 0},
+                                {"role": "user", "message": "জি।", "time_in_call_secs": 3}])
+        s.add(call)
+        await s.commit()
+        return call
+
+
+async def test_recordings_are_saved_in_the_project_folder(sm, tmp_path, monkeypatch):
+    from app.models import CallRecording
+    from app.services import recordings
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "recordings_dir", str(tmp_path))
+    call = await answered_call(sm)
+
+    class Audio:
+        def __init__(self, data):
+            self.data = data
+
+        async def get_audio(self, conversation_id):
+            return self.data
+
+    assert await recordings.fetch_new(sm, Audio(None)) == 0  # not ready yet: try again later
+    async with sm() as s:
+        assert (await s.get(CallRecording, call.id)).status == "pending"
+    assert await recordings.fetch_new(sm, Audio((b"ID3fake", "audio/mpeg"))) == 1
+    async with sm() as s:
+        rec = await s.get(CallRecording, call.id)
+        assert rec.status == "saved" and recordings.file_for(rec).read_bytes() == b"ID3fake"
+    assert await recordings.fetch_new(sm, Audio((b"x", "audio/mpeg"))) == 0  # saved once only
+
+
+async def test_review_a_call_and_export_the_feedback(api, sm):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    await login(api)
+    call = await answered_call(sm)
+    listed = (await api.get("/api/records", params={"review": "unreviewed"})).json()
+    assert listed["total"] == 1 and listed["items"][0]["recording"]["status"] == "pending"
+    assert (await api.get(f"/api/records/{call.id}/audio")).status_code == 404
+
+    body = {"rating": "needs_fix", "tags": ["rude"], "notes": "Too pushy",
+            "line_flags": [{"line": 0, "note": "রূঢ় শোনায়; বলবে: জি, বলুন।"}]}
+    r = await api.put(f"/api/records/{call.id}/review", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["rating"] == "needs_fix" and r.json()["line_flags"][0]["line"] == 0
+    bad = await api.put(f"/api/records/{call.id}/review", json={"line_flags": [{"line": 9}]})
+    assert bad.status_code == 400 and bad.json()["code"] == "BAD_LINE"
+    assert (await api.get("/api/records", params={"review": "needs_fix"})).json()["total"] == 1
+    assert (await api.get("/api/records", params={"review": "unreviewed"})).json()["total"] == 0
+
+    x = await api.get("/api/records/export")
+    wb = load_workbook(BytesIO(x.content))
+    assert wb["Reviews"].max_row == 2 and wb["Reviews"]["F2"].value == "Needs fixing"
+    assert wb["Flagged lines"]["E2"].value == "একটু থামুন, আমাকে বলতে দিন।"
+
+    assert (await api.delete(f"/api/records/{call.id}/review")).status_code == 200
+    assert (await api.get(f"/api/records/{call.id}")).json()["review"] is None

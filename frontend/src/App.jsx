@@ -11,6 +11,8 @@ import Employees from './pages/Employees.jsx';
 import EmployeeDetail from './pages/EmployeeDetail.jsx';
 import Calls from './pages/Calls.jsx';
 import CallDetail from './pages/CallDetail.jsx';
+import Records from './pages/Records.jsx';
+import RecordDetail from './pages/RecordDetail.jsx';
 import Prices from './pages/Prices.jsx';
 import Campaigns from './pages/Campaigns.jsx';
 import CallSettings from './pages/CallSettings.jsx';
@@ -43,6 +45,8 @@ export default function App() {
         <Route path="credit-lists" element={<CreditLists />} />
         <Route path="calls" element={<Calls />} />
         <Route path="calls/:id" element={<CallDetail />} />
+        <Route path="records" element={<Records />} />
+        <Route path="records/:id" element={<RecordDetail />} />
         <Route path="prices" element={<Prices />} />
         <Route path="campaigns" element={<Campaigns />} />
         <Route path="call-settings" element={<CallSettings />} />

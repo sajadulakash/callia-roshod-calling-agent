@@ -17,7 +17,7 @@ from app.config import get_settings
 from app.db import asyncpg_dsn, sessionmaker
 from app.models import WorkerHeartbeat
 from app.roshod import get_source
-from app.services import credit_lists, pos_credit
+from app.services import credit_lists, pos_credit, recordings
 from app.services.events import WAKE_CHANNEL
 from app.timeutil import now_utc
 from app.voice.telephony import get_telephony
@@ -115,6 +115,7 @@ async def run() -> None:
                 if time.monotonic() - last_backup > BACKUP_FETCH_SECONDS:
                     last_backup = time.monotonic()
                     await fetch_missing_webhooks(sessionmaker(), telephony)
+                    await recordings.fetch_new(sessionmaker(), telephony)
                 await heartbeat({"telephony": settings.telephony, "calls_enabled": settings.calls_enabled})
             except Exception:  # noqa: BLE001  keep the loop alive; the error is logged
                 log.exception("worker loop error")

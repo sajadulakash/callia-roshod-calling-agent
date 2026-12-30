@@ -187,3 +187,16 @@ export const BUYER_TYPE_LABELS = {
   infrequent: 'Infrequent buyer',
   never: 'Never bought',
 };
+
+export const RATING_LABELS = { good: 'Good', needs_fix: 'Needs fixing', bad: 'Bad' };
+export const RATING_TONES = { good: 'good', needs_fix: 'warn', bad: 'bad' };
+export const REVIEW_TAG_LABELS = {
+  rude: 'Rude',
+  repeated: 'Repeated itself',
+  wrong_price: 'Wrong price',
+  misunderstood: 'Misunderstood',
+  no_campaign: 'No campaign',
+  too_long: 'Too long',
+  too_fast: 'Too fast',
+  other: 'Other',
+};

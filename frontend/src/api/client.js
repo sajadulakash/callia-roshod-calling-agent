@@ -87,5 +87,6 @@ export const api = {
   post: (path, body, opts) => request('POST', path, { body: body ?? {}, ...opts }),
   upload: (path, form) => request('POST', path, { form }),
   patch: (path, body, opts) => request('PATCH', path, { body, ...opts }),
+  put: (path, body, opts) => request('PUT', path, { body, ...opts }),
   del: (path, body, opts) => request('DELETE', path, { body, ...opts }),
 };

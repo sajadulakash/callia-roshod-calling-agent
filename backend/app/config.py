@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     elevenlabs_webhook_secret: str = ""
     agent_tool_secret: str = ""
 
+    # Call audio is saved here (relative paths are under the project folder).
+    recordings_dir: str = "recordings"
+
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
 
@@ -101,3 +104,8 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def recordings_path(settings: "Settings | None" = None) -> Path:
+    p = Path((settings or get_settings()).recordings_dir)
+    return p if p.is_absolute() else ROOT_DIR / p
