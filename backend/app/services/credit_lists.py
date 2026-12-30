@@ -208,12 +208,14 @@ def short_name(name: str) -> str:
     return words[-1] if len(words[-1]) > 2 else spoken_name(name)  # initials: keep the usual name
 
 
-def parse(file_name: str, data: bytes) -> Parsed:
+def parse(file_name: str, data: bytes, store_code: str | None = None) -> Parsed:
+    """Read a credit list. With `store_code` (the branch chosen on upload) every row goes to that
+    branch and the file's Store Code column is not needed (ignored if present)."""
     table = [r for r in read_table(file_name, data) if any(_cell_text(c) for c in r)]
     if not table:
         raise CreditListError("The file is empty.")
     header = [HEADERS.get(_cell_text(h).lower()) for h in table[0]]
-    missing = [LABELS[k] for k in REQUIRED if k not in header]
+    missing = [LABELS[k] for k in REQUIRED if k not in header and not (store_code and k == "store_code")]
     if missing:
         raise CreditListError("Missing columns: " + ", ".join(missing) + ".")
     body = table[1:]
@@ -225,11 +227,11 @@ def parse(file_name: str, data: bytes) -> Parsed:
     for raw in body:
         rec = {key: raw[i] if i < len(raw) else None for i, key in enumerate(header) if key}
         customer_id = _cell_text(rec.get("customer_id"))
-        store_code = _cell_text(rec.get("store_code")).upper()
+        row_code = store_code or _cell_text(rec.get("store_code")).upper()
         name = clean_name(_cell_text(rec.get("name")))
         balance = _money(rec.get("credit_balance"))
         kind = _cell_text(rec.get("customer_type")).lower()
-        if not customer_id or not store_code or not name or balance is None or (kind and kind != "credit"):
+        if not customer_id or not row_code or not name or balance is None or (kind and kind != "credit"):
             out.skipped += 1
             continue
         phone = _phone(rec.get("phone"))
@@ -240,7 +242,7 @@ def parse(file_name: str, data: bytes) -> Parsed:
             out.bad_type += 1
         row = Row(
             customer_id=customer_id,
-            store_code=store_code,
+            store_code=row_code,
             name=name,
             gender=_cell_text(rec.get("gender")) or None,
             phone=phone,
@@ -252,7 +254,7 @@ def parse(file_name: str, data: bytes) -> Parsed:
             spent_amount=spent if spent is not None and spent >= 0 else None,
             buyer_type=btype,
         )
-        key = (store_code, customer_id)
+        key = (row_code, customer_id)
         if key in by_key:
             out.duplicate_ids += 1  # the later row wins
         by_key[key] = row

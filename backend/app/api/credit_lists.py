@@ -31,11 +31,13 @@ def upload_out(u) -> dict:
     }
 
 
-TEMPLATE_HEADERS = ["Customer ID", "Name", "Phone", "Credit Balance", "Store Code", "Customer Gender", "Address",
+# No Store Code column: the branch is chosen on the upload form.
+TEMPLATE_HEADERS = ["Customer ID", "Name", "Phone", "Credit Balance", "Customer Gender", "Address",
                     "Unit Name", "Customer City", "Expire Date", "Spent Credit", "Employee Type"]
+TEMPLATE_REQUIRED = 4
 TEMPLATE_ROWS = [
-    ["100001", "Sample Name", "017XXXXXXXX", 3000, "SH-004", "Male", "Sewing", "Unit 1", "Dhaka", "2027-01-31", "", ""],
-    ["100002", "Sample Name 2", "018XXXXXXXX", 2500, "SH-004", "Female", "Finishing", "Unit 2", "Dhaka", "2027-01-31",
+    ["100001", "Sample Name", "017XXXXXXXX", 3000, "Male", "Sewing", "Unit 1", "Dhaka", "2027-01-31", "", ""],
+    ["100002", "Sample Name 2", "018XXXXXXXX", 2500, "Female", "Finishing", "Unit 2", "Dhaka", "2027-01-31",
      1200, "Regular"],
 ]
 
@@ -51,10 +53,10 @@ async def template():
     ws.title = "Credit list"
     ws.append(TEMPLATE_HEADERS)
     for i, cell in enumerate(ws[1]):
-        cell.font = Font(bold=i < len(credit_lists.REQUIRED))
+        cell.font = Font(bold=i < TEMPLATE_REQUIRED)
     for row in TEMPLATE_ROWS:
         ws.append(row)
-    for col, width in zip("ABCDEFGHIJKL", (13, 22, 15, 15, 12, 16, 14, 12, 14, 13, 13, 15)):
+    for col, width in zip("ABCDEFGHIJK", (13, 22, 15, 15, 16, 14, 12, 14, 13, 13, 15)):
         ws.column_dimensions[col].width = width
     for row in ws.iter_rows(min_row=2):
         row[0].number_format = row[2].number_format = "@"  # keep IDs and phone numbers as text
@@ -112,15 +114,21 @@ async def sync_from_pos(user: StaffUser = Depends(current_user), session: AsyncS
 
 
 @router.post("/credit-lists/upload")
-async def upload_credit_list(file: UploadFile = File(...), mode: str = Form("merge"),
+async def upload_credit_list(file: UploadFile = File(...), branch_id: str = Form(""), mode: str = Form("merge"),
                              user: StaffUser = Depends(current_user), session: AsyncSession = Depends(get_session)):
     data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise error(400, "FILE_TOO_LARGE", "The file is larger than 25 MB.")
     name = file.filename or "upload"
+    if not branch_id:
+        raise error(400, "BRANCH_REQUIRED", "Choose the branch this list is for.")
     try:
-        parsed = credit_lists.parse(name, data)
-        by_code = {b.code: b.id for b in await branches() if b.code}
+        all_branches = await branches()
+        branch = next((b for b in all_branches if str(b.id) == branch_id), None)
+        if branch is None or not branch.code:
+            raise error(400, "BAD_BRANCH", "Unknown branch.")
+        parsed = credit_lists.parse(name, data, store_code=branch.code)
+        by_code = {b.code: b.id for b in all_branches if b.code}
         upload = await credit_lists.save(session, parsed, name, by_code, mode, user.id)
     except credit_lists.CreditListError as exc:
         raise error(400, "BAD_FILE", str(exc))

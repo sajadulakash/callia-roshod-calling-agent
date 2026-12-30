@@ -6,8 +6,9 @@ import { ActionError, Badge, DataState, PageHeader } from '../components/common.
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../lib/format.js';
 
 function UploadForm({ onDone }) {
-  const { notify } = useApp();
+  const { notify, branches, branchId: pageBranch } = useApp();
   const fileRef = useRef(null);
+  const [branchId, setBranchId] = useState(pageBranch || '');
   const [file, setFile] = useState(null);
   const [replace, setReplace] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -15,11 +16,14 @@ function UploadForm({ onDone }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!file) return;
+    if (!file || !branchId) return;
+    const branch = branches.find((b) => String(b.id) === String(branchId));
+    if (replace && !window.confirm(`Replace the whole list of ${branch?.name || 'this branch'}? Everyone not in this file will be removed.`)) return;
     setBusy(true);
     setError(null);
     const form = new FormData();
     form.append('file', file);
+    form.append('branch_id', branchId);
     form.append('mode', replace ? 'replace' : 'merge');
     try {
       const r = await api.upload('/credit-lists/upload', form);
@@ -39,6 +43,18 @@ function UploadForm({ onDone }) {
     <form className="card" onSubmit={submit}>
       <h2>Upload</h2>
       <div className="form-row">
+        <label className="field">
+          <span>Branch</span>
+          <select value={branchId} onChange={(e) => setBranchId(e.target.value)} required>
+            <option value="">Choose a branch…</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+                {b.company ? ` (${b.company})` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field field-grow">
           <span>File (.xlsx or .csv)</span>
           <input ref={fileRef} type="file" accept=".xlsx,.csv" onChange={(e) => setFile(e.target.files?.[0] || null)} required />
@@ -46,14 +62,14 @@ function UploadForm({ onDone }) {
       </div>
       <label className="check">
         <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-        <span>Replace the shop's whole list</span>
+        <span>Replace this branch's whole list</span>
       </label>
       <ActionError error={error} onClose={() => setError(null)} />
       <div className="form-actions">
         <a className="btn btn-excel" href="/api/credit-lists/template" download>
           Download template
         </a>
-        <button type="submit" className="btn btn-primary" disabled={busy || !file}>
+        <button type="submit" className="btn btn-primary" disabled={busy || !file || !branchId}>
           {busy ? 'Uploading…' : 'Upload'}
         </button>
       </div>

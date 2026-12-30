@@ -382,7 +382,7 @@ async def test_credit_list_template_is_in_the_upload_format(api):
     await login(api)
     r = await api.get("/api/credit-lists/template")
     assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
-    parsed = credit_lists.parse("credit-list-template.xlsx", r.content)
+    parsed = credit_lists.parse("credit-list-template.xlsx", r.content, store_code="SH-010")
     assert len(parsed.rows) == 2 and parsed.rows[1].buyer_type == "regular"
 
 

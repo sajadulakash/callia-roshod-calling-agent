@@ -186,17 +186,28 @@ async def test_upload_endpoint_and_summary(sm, phone):
             r = await api.post("/api/auth/login", json={"email": "admin@x.test", "password": "correct horse battery"})
             assert r.status_code == 200
             api.headers["X-CSRF-Token"] = api.cookies.get("callia_csrf")
+            files = {"file": ("norp.csv", CSV.encode(), "text/csv")}
+            none = await api.post("/api/credit-lists/upload", files=files, data={"mode": "merge"})
+            assert none.status_code == 400 and none.json()["code"] == "BRANCH_REQUIRED"
+            # The chosen branch wins over the file's Store Code column: all rows go to Everbright.
             r = await api.post("/api/credit-lists/upload", files={"file": ("norp.csv", CSV.encode(), "text/csv")},
-                               data={"mode": "merge"})
+                               data={"mode": "merge", "branch_id": "SHOP5"})
             assert r.status_code == 200, r.text
-            assert r.json()["rows_imported"] == 4 and r.json()["store_codes"] == "SH-004, SH-005"
+            assert r.json()["rows_imported"] == 4 and r.json()["store_codes"] == "SH-005"
             summary = (await api.get("/api/credit-lists")).json()
-            norp = next(b for b in summary["branches"] if b["store_code"] == "SH-004")
-            assert norp["employees"] == 3 and len(summary["uploads"]) == 1
-            emps = (await api.get("/api/employees", params={"branch_id": "SHOP4"})).json()
-            assert emps["total"] == 3
-            bad = await api.post("/api/credit-lists/upload", files={"file": ("x.csv", b"a,b\n1,2\n", "text/csv")})
+            by_code = {b["store_code"]: b["employees"] for b in summary["branches"]}
+            assert by_code.get("SH-005") == 4 and not by_code.get("SH-004") and len(summary["uploads"]) == 1
+            assert (await api.get("/api/employees", params={"branch_id": "SHOP5"})).json()["total"] == 4
+            # No Store Code column is needed when a branch is chosen.
+            no_code = "Customer ID,Name,Phone,Credit Balance\n555,Rina,01712345670,900\n"
+            r = await api.post("/api/credit-lists/upload", files={"file": ("n.csv", no_code.encode(), "text/csv")},
+                               data={"mode": "merge", "branch_id": "SHOP4"})
+            assert r.status_code == 200 and r.json()["store_codes"] == "SH-004", r.text
+            bad = await api.post("/api/credit-lists/upload", files={"file": ("x.csv", b"a,b\n1,2\n", "text/csv")},
+                                 data={"branch_id": "SHOP4"})
             assert bad.status_code == 400 and "Missing columns" in bad.json()["message"]
+            wrong = await api.post("/api/credit-lists/upload", files=files, data={"branch_id": "NOPE"})
+            assert wrong.status_code == 400 and wrong.json()["code"] == "BAD_BRANCH"
     finally:
         st.admin_email, st.admin_password = old
         set_source(None)
@@ -325,7 +336,8 @@ async def test_upload_fills_new_rows_from_the_pos_straight_away(sm, phone):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as api:
             await api.post("/api/auth/login", json={"email": "admin@x.test", "password": "correct horse battery"})
             api.headers["X-CSRF-Token"] = api.cookies.get("callia_csrf")
-            r = await api.post("/api/credit-lists/upload", files={"file": ("new.csv", CSV.encode(), "text/csv")})
+            r = await api.post("/api/credit-lists/upload", files={"file": ("new.csv", CSV.encode(), "text/csv")},
+                               data={"branch_id": "SHOP4"})
             assert r.status_code == 200, r.text
         async with sm() as s:
             kamal = await s.get(CreditEmployee, "SH-004-900001")
