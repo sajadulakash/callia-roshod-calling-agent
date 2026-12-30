@@ -24,11 +24,21 @@ export default function RecordDetail() {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [editing, setEditing] = useState(false);
   const audio = useRef(null);
 
   useEffect(() => {
-    if (data) setForm(fromReview(data.review));
+    if (data) {
+      setForm(fromReview(data.review));
+      setEditing(!data.review);
+    }
   }, [data]);
+
+  const cancelEdit = () => {
+    setForm(fromReview(data?.review));
+    setSaveError(null);
+    setEditing(!data?.review);
+  };
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const toggleFlag = (i) => {
@@ -53,6 +63,7 @@ export default function RecordDetail() {
         line_flags: Object.entries(form.flags).map(([line, note]) => ({ line: Number(line), note })),
       });
       notify('Feedback saved.', 'good');
+      setEditing(false);
       reload();
     } catch (e) {
       setSaveError(e);
@@ -62,11 +73,12 @@ export default function RecordDetail() {
   }
 
   async function clear() {
+    if (!window.confirm('Delete this feedback?')) return;
     setSaving(true);
     try {
       await api.del(`/records/${encodeURIComponent(id)}/review`);
       setForm(EMPTY);
-      notify('Feedback cleared.', 'info');
+      notify('Feedback deleted.', 'info');
       reload();
     } catch (e) {
       setSaveError(e);
@@ -121,17 +133,21 @@ export default function RecordDetail() {
                                 {formatDuration(l.time_in_call_secs)}
                               </button>
                             )}
-                            <button
-                              type="button"
-                              className={`flag-btn${flagged ? ' on' : ''}`}
-                              onClick={() => toggleFlag(i)}
-                              aria-pressed={flagged}
-                            >
-                              {flagged ? 'Flagged' : 'Flag'}
-                            </button>
+                            {(editing || flagged) && (
+                              <button
+                                type="button"
+                                className={`flag-btn${flagged ? ' on' : ''}`}
+                                onClick={() => editing && toggleFlag(i)}
+                                disabled={!editing}
+                                aria-pressed={flagged}
+                              >
+                                {flagged ? 'Flagged' : 'Flag'}
+                              </button>
+                            )}
                           </div>
                           <div className="turn-text bn">{l.message}</div>
-                          {flagged && (
+                          {flagged && !editing && form.flags[i] && <p className="flag-note-view bn">{form.flags[i]}</p>}
+                          {flagged && editing && (
                             <textarea
                               className="flag-note bn"
                               rows={2}
@@ -148,23 +164,46 @@ export default function RecordDetail() {
               </section>
               <section className="card review-panel">
                 <h2>Review</h2>
-                <label className="field">
-                  <span>Feedback</span>
-                  <textarea className="bn" rows={8} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
-                </label>
-                <p className="muted small">{Object.keys(form.flags).length} line(s) flagged</p>
-                <ActionError error={saveError} onClose={() => setSaveError(null)} />
-                <div className="form-actions">
-                  <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>
-                    Save
-                  </button>
-                  {c.review && (
-                    <button type="button" className="btn" disabled={saving} onClick={clear}>
-                      Clear
-                    </button>
-                  )}
-                </div>
-                {c.review?.reviewed_at && <p className="muted small">Saved {formatDateTime(c.review.reviewed_at)}</p>}
+                {editing ? (
+                  <>
+                    <label className="field">
+                      <span>Feedback</span>
+                      <textarea className="bn" rows={8} value={form.notes} onChange={(e) => set({ notes: e.target.value })} autoFocus={!!c.review} />
+                    </label>
+                    <p className="muted small">{Object.keys(form.flags).length} line(s) flagged</p>
+                    <ActionError error={saveError} onClose={() => setSaveError(null)} />
+                    <div className="form-actions">
+                      {c.review && (
+                        <button type="button" className="btn" disabled={saving} onClick={cancelEdit}>
+                          Cancel
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>
+                        Save
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="field">
+                      <span>Feedback</span>
+                      {c.review?.notes ? <p className="feedback-view bn">{c.review.notes}</p> : <p className="muted">—</p>}
+                    </div>
+                    {Object.keys(form.flags).length > 0 && (
+                      <p className="muted small">{Object.keys(form.flags).length} line(s) flagged</p>
+                    )}
+                    <ActionError error={saveError} onClose={() => setSaveError(null)} />
+                    <div className="form-actions">
+                      <button type="button" className="btn btn-danger-outline" disabled={saving} onClick={clear}>
+                        Delete
+                      </button>
+                      <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>
+                        Edit
+                      </button>
+                    </div>
+                    {c.review?.reviewed_at && <p className="muted small">Saved {formatDateTime(c.review.reviewed_at)}</p>}
+                  </>
+                )}
               </section>
             </div>
           </>

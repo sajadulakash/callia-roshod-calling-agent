@@ -92,7 +92,7 @@ export default function Records() {
                   {d.items.map((c) => (
                     <tr key={c.id}>
                       <td className="nowrap">
-                        <Link to={`/records/${c.id}`}>{formatDateTime(c.dialled_at || c.queued_at)}</Link>
+                        {formatDateTime(c.dialled_at || c.queued_at)}
                         <div className="muted small">{formatDuration(c.duration_secs)}</div>
                       </td>
                       <td className="bn">{c.employee_name}</td>
@@ -119,7 +119,26 @@ export default function Records() {
                           <div className="muted small">{c.review.line_flags.length} flagged</div>
                         )}
                       </td>
-                      <td className="bn summary-cell">{c.review?.notes || ''}</td>
+                      <td className="feedback-cell">
+                        {c.review && (
+                          <div className="feedback-line">
+                            <span className="bn">{c.review.notes || <span className="muted">—</span>}</span>
+                            <Link
+                              className="icon-btn"
+                              to={`/records/${c.id}`}
+                              title="Open review"
+                              aria-label="Open review"
+                            >
+                              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                <path
+                                  fill="currentColor"
+                                  d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                                />
+                              </svg>
+                            </Link>
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -467,3 +467,14 @@ td.row-actions.stack > * + * { margin-top: 0.35rem; }
 .chip:hover { background: #f1f4f2; }
 .chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
 .review-panel .field, .review-panel .form-actions { margin: 0; }
+.feedback-view { margin: 0; white-space: pre-wrap; padding: 0.6rem 0.75rem; background: var(--neutral-soft); border-radius: 8px; }
+.flag-note-view { margin: 0.4rem 0 0; padding: 0.35rem 0.55rem; border-left: 3px solid var(--bad); background: var(--surface); font-size: 0.9rem; white-space: pre-wrap; }
+.flag-btn:disabled { cursor: default; }
+.btn-danger-outline { color: var(--bad); border-color: #f5c2bc; }
+.btn-danger-outline:hover:not(:disabled) { background: var(--bad-soft); }
+.feedback-cell { min-width: 260px; }
+.feedback-line { display: flex; align-items: flex-start; gap: 0.5rem; }
+.feedback-line > span { flex: 1; white-space: pre-wrap; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none;
+  border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: var(--surface); }
+.icon-btn:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
