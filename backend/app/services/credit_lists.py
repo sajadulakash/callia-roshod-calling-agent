@@ -186,6 +186,28 @@ def spoken_name(name: str) -> str:
     return " ".join(words) or name
 
 
+# Family names and suffixes people are not called by on the phone.
+_FAMILY = {
+    "khatun", "begum", "akter", "akhter", "aktar", "akther", "islam", "mia", "miah", "miya", "hossain", "hossen",
+    "hosen", "hossan", "hosain", "ali", "rahman", "rahaman", "uddin", "haque", "hoque", "khan", "sheikh", "ahmed",
+    "sarker", "sarkar", "das", "molla", "mollah", "roy", "ray", "mondol", "mondal", "barman", "pramanik", "howlader",
+    "chowdhury", "talukder", "bepari", "biswas", "rani", "bala", "kumar", "chandra", "alam", "alom", "banu",
+}
+
+
+def short_name(name: str) -> str:
+    """The one name to call someone by: 'Md. Abul Kashem' -> 'Kashem', 'Mosa. Samira Khatun' -> 'Samira',
+    'Al Amin' -> 'Al Amin'."""
+    words = [w.strip(".,") for w in spoken_name(name).split() if w.strip(".,")]
+    while len(words) > 1 and words[-1].lower() in _FAMILY:
+        words.pop()
+    if not words:
+        return name
+    if len(words) > 1 and words[-2].lower() in ("al", "el"):
+        return " ".join(words[-2:])
+    return words[-1] if len(words[-1]) > 2 else spoken_name(name)  # initials: keep the usual name
+
+
 def parse(file_name: str, data: bytes) -> Parsed:
     table = [r for r in read_table(file_name, data) if any(_cell_text(c) for c in r)]
     if not table:

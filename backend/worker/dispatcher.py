@@ -18,7 +18,7 @@ from app.models import LIVE_STATUSES, Call, Callback
 from app.phone import mask
 from app.roshod.base import RoshodSource, RoshodUnavailable
 from app.services import app_settings, callbacks, events, hours, usage
-from app.services.credit_lists import spoken_name
+from app.services.credit_lists import short_name, spoken_name
 from app.services.calls import new_token, queue_call
 from app.services.eligibility import MESSAGES, check_eligibility, gather_facts
 from app.timeutil import now_utc, to_dhaka
@@ -195,6 +195,7 @@ class Engine:
             call_id = call.id
             variables = {
                 "employee_name": spoken_name(facts.employee.name),
+                "short_name": short_name(facts.employee.name),
                 "honorific": facts.employee.honorific,
                 "branch_name": await self._branch_name(facts.employee.branch_id),
                 "local_time": to_dhaka(now).strftime("%A %H:%M"),

@@ -354,3 +354,10 @@ async def test_filter_by_share_of_this_months_credit_spent(sm):
     assert (await src.list_employees(spent_pct=(None, 20))).total == 1
     assert (await src.list_employees(spent_pct=(0, None))).total == 2  # unknown spending is left out
     assert (await src.list_employees("SHOP4", spent_pct=(80, 100))).total == 0
+
+
+def test_short_name_is_the_one_name_people_are_called_by():
+    cases = {"Md. Abul Kashem": "Kashem", "Mosa. Samira Khatun": "Samira", "Al Amin": "Al Amin",
+             "Md. Kamal Hossain": "Kamal", "Shahida Begum": "Shahida", "Mohammad Ali": "Ali",
+             "Sumi Rani Das": "Sumi", "Md. A. K.": "A. K."}
+    assert {n: cl.short_name(n) for n in cases} == cases

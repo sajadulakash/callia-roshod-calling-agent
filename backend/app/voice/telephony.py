@@ -191,7 +191,7 @@ class SimulatedTelephony:
                     "conversation_id": conversation_id,
                     "status": "done",
                     "transcript": [
-                        {"role": "agent", "message": f"আসসালামু আলাইকুম, আমি রশদ থেকে ক্যালিয়া বলছি। আমি কি {name}-এর সাথে কথা বলছি?", "time_in_call_secs": 0},
+                        {"role": "agent", "message": f"আসসালামু আলাইকুম! রশদ থেকে ক্যালিয়া বলছি। {call.variables.get('short_name', name)} বলছেন?", "time_in_call_secs": 0},
                         {"role": "user", "message": "জি, বলেন।", "time_in_call_secs": 4},
                         {"role": "agent", "message": "এটা একটা পরীক্ষামূলক কল, আসল কোনো কল হয়নি।", "time_in_call_secs": 6},
                     ],

@@ -80,7 +80,8 @@ def server_tools(base_url: str, secret_id: str) -> list[dict]:
             "confirm_identity",
             "Call right after the person answers whether they are the employee. confirmed=true only if they "
             "clearly said yes. Returns the pitch, credit left, spending, campaign sentence, running_campaigns "
-            "(mention on every call), past calls and today_discounts (top three, if ready) when confirmed.",
+            "(mention on every call), past calls, everyday_items (চাল, ডাল, তেল, আটা, ময়দা prices) and "
+            "today_discounts (top three, if ready) when confirmed.",
             "confirm_identity",
             base_url,
             secret_id,
@@ -196,6 +197,7 @@ def conversation_config(base_url: str, secret_id: str, max_call_seconds: int = 3
             "dynamic_variables": {
                 "dynamic_variable_placeholders": {
                     "employee_name": "রহিম",
+                    "short_name": "রহিম",
                     "honorific": "ভাই",
                     "branch_name": "হামিম শাখা",
                     "local_time": "Tuesday 15:00",

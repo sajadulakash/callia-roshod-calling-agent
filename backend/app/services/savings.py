@@ -265,6 +265,35 @@ def lookup(items: list[dict], prices: list[BranchPrice], aliases: dict[str, list
     return reply
 
 
+# Everyday items people buy most, said by name on every call: (label, search words in order).
+STAPLES = [
+    ("চাল", ["চাল"]),
+    ("ডাল", ["মসুর ডাল", "ডাল"]),
+    ("তেল", ["সয়াবিন তেল", "সয়াবিন", "সরিষার তেল"]),
+    ("আটা", ["আটা"]),
+    ("ময়দা", ["ময়দা"]),
+]
+_NOT_COOKING = ("coconut", "hair", "body", "baby", "olive", "massage")
+
+
+def everyday_items(prices: list[BranchPrice], aliases: dict[str, list[str]]) -> list[dict]:
+    """One in-stock product per staple (biggest discount first), never one priced above MRP."""
+    out = []
+    for label, words in STAPLES:
+        for word in words:
+            hits = [p for p in prices
+                    if p.available and not p.above_mrp
+                    and not any(k in (p.name_en or "").lower() for k in _NOT_COOKING)
+                    and _score(word, p, aliases.get(p.product_id, [])) >= STRONG]
+            if hits:
+                best = min(hits, key=lambda p: (not p.has_discount, -(p.discount_pct or 0), p.roshod_price))
+                keep = ("name_bn", "price_type", "roshod_price", "mrp", "saving_each", "discount_percent",
+                        "price_from", "price_to")
+                out.append({"item": label, **{k: v for k, v in quote(best).items() if k in keep}})
+                break
+    return out
+
+
 def top_discounts(prices: list[BranchPrice], limit: int = 6) -> dict:
     """The biggest discounts at the branch today, among products in stock."""
     rows = [p for p in prices if p.available and p.has_discount]

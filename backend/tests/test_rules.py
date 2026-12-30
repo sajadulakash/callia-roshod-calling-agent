@@ -211,7 +211,7 @@ def test_tools_carry_secret_and_call_token_headers():
 
 def test_no_credit_or_prices_in_prompt_or_first_message():
     assert "{{credit" not in prompt.SYSTEM_PROMPT and "{{balance" not in prompt.SYSTEM_PROMPT
-    assert "{{employee_name}}" in prompt.FIRST_MESSAGE
+    assert "{{short_name}}" in prompt.FIRST_MESSAGE and "{{employee_name}}" not in prompt.FIRST_MESSAGE
     # Test 10: the prompt tells Callia to decline orders and invite them to the shop.
     assert "আমি ফোনে অর্ডার নিতে পারি না" in prompt.SYSTEM_PROMPT
 

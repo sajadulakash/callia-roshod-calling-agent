@@ -208,7 +208,7 @@ async def test_only_name_honorific_branch_and_token_are_sent_at_dial_time(seeded
     await queue(seeded, roshod, "E2")
     await engine(seeded, roshod, phone).dispatch(NOW)
     sent = phone.variables[0]
-    assert set(sent) == {"employee_name", "honorific", "branch_name", "local_time", "secret__call_token"}
+    assert set(sent) == {"employee_name", "short_name", "honorific", "branch_name", "local_time", "secret__call_token"}
     assert sent["employee_name"] == "করিম" and sent["branch_name"] == "হামিম শাখা"
 
 
@@ -584,3 +584,11 @@ async def test_cost_is_blank_until_rates_are_set(seeded):
         assert st["cost_per_minute_bdt"] is None and st["cost_two_minute_call_bdt"] is None
         settings.twilio_usd_per_minute, settings.usd_to_bdt = 0.06, 120
         assert (await usage.summary(s, settings))["cost_per_minute_bdt"] > 0
+
+
+def test_campaign_comes_first_then_everyday_items_and_short_calls():
+    from app.voice import prompt
+    text = prompt.SYSTEM_PROMPT
+    assert "আপনার জন্য একটা সুখবর আছে" in text and "CAMPAIGN FIRST" in text and "SAY IT ONCE" in text
+    assert text.index("CAMPAIGN FIRST") < text.index("EVERYDAY ITEMS") < text.index("KEEP IT LIGHT")
+    assert "আপনি সাধারণত কী কী কেনেন" not in text

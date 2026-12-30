@@ -158,3 +158,18 @@ async def test_prices_stay_ready_during_a_long_call(monkeypatch):
     clock[0] += 400  # far too old: loaded before answering
     await src.catalog("S1")
     assert len(loads) == 3
+
+
+def test_everyday_items_pick_one_cooking_product_each_never_above_mrp():
+    catalog = [
+        row_to_price(SHOP, row("Shukran Miniket Rice 5Kg", 450, 420, code="P-RICE")),
+        row_to_price(SHOP, row("Pran Banga Moshur Dal 1kg", 130, 124, code="P-DAL")),
+        row_to_price(SHOP, row("Jui Pure Coconut Oil 200ml", 150, 120, code="P-COCO")),  # hair oil, not cooking
+        row_to_price(SHOP, row("Rupchanda Soyabean Oil 1 Ltr", 190, 195, code="P-SOY1")),  # above MRP
+        row_to_price(SHOP, row("Teer Soyabean Oil 2 Ltr", 380, 370, code="P-SOY2")),
+        row_to_price(SHOP, row("Ifad Atta 2Kg", 140, 133, code="P-ATTA")),
+    ]
+    items = {i["item"]: i for i in savings.everyday_items(catalog, {})}
+    assert set(items) == {"চাল", "ডাল", "তেল", "আটা"}  # no ময়দা in this shop
+    assert items["তেল"]["roshod_price"] == 370 and items["তেল"]["price_type"] == "DISCOUNT"
+    assert items["ডাল"]["mrp"] == 130 and items["ডাল"]["roshod_price"] == 124

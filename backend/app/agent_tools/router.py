@@ -82,22 +82,33 @@ async def confirm_identity(request: Request, call: Call = Depends(current_call),
     call.pitch = context["pitch"]
     await events.notify(session, "calls")
     await session.commit()
-    discounts = await _ready_discounts(call.branch_id)
+    discounts = await _ready_discounts(session, call.branch_id)
     return {"result": "CONFIRMED", **context, "past_calls": past, **discounts}
 
 
-async def _ready_discounts(branch_id: str) -> dict:
-    """Top discounts for the confirmation reply, saving a get_discounts round trip.
+async def _aliases(session: AsyncSession) -> dict[str, list[str]]:
+    aliases: dict[str, list[str]] = {}
+    for product_id, alias in await session.execute(select(ProductAlias.product_id, ProductAlias.alias)):
+        aliases.setdefault(product_id, []).append(alias)
+    return aliases
+
+
+async def _ready_discounts(session: AsyncSession, branch_id: str) -> dict:
+    """Everyday items and top discounts for the confirmation reply, saving tool round trips.
     Waits at most 0.3 s: prices are normally loaded already (see live.prefetch_live_branches)."""
     try:
         prices = await asyncio.wait_for(asyncio.shield(get_source().catalog(branch_id)), timeout=0.3)
     except Exception:  # noqa: BLE001  (still loading or unavailable: Callia can call get_discounts)
         return {}
+    out: dict = {}
+    staples = savings.everyday_items(prices, await _aliases(session))
+    if staples:
+        out["everyday_items"] = staples
     top = savings.top_discounts(prices, limit=3)
-    if top.get("result") != "OK":
-        return {}
-    keep = ("name_bn", "mrp", "roshod_price", "discount_percent")
-    return {"today_discounts": [{k: i[k] for k in keep if k in i} for i in top["items"]]}
+    if top.get("result") == "OK":
+        keep = ("name_bn", "mrp", "roshod_price", "discount_percent")
+        out["today_discounts"] = [{k: i[k] for k in keep if k in i} for i in top["items"]]
+    return out
 
 
 @router.post("/lookup_products")
@@ -114,11 +125,7 @@ async def lookup_products(request: Request, call: Call = Depends(current_call),
         prices = await _branch_prices(call.branch_id)
     except (RoshodUnavailable, asyncio.TimeoutError):
         return UNAVAILABLE
-    alias_rows = await session.execute(select(ProductAlias.product_id, ProductAlias.alias))
-    aliases: dict[str, list[str]] = {}
-    for product_id, alias in alias_rows:
-        aliases.setdefault(product_id, []).append(alias)
-    return savings.lookup(items, prices, aliases)
+    return savings.lookup(items, prices, await _aliases(session))
 
 
 @router.post("/get_discounts")
